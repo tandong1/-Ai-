@@ -381,6 +381,23 @@
   color: #28a745;
 }
 
+.detail-points.negative {
+  color: #e05a5a;
+}
+
+.detail-balance {
+  display: block;
+  font-size: 22rpx;
+  color: #8995aa;
+}
+
+.records-more {
+  padding: 28rpx;
+  text-align: center;
+  color: #315bd8;
+  font-size: 26rpx;
+}
+
 /* 空状态 */
 .empty-detail {
   background: #ffffff;

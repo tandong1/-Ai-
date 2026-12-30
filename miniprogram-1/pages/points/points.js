@@ -1,5 +1,6 @@
 const app = getApp();
 const http = require('../../utils/http.js');
+const RECORDS_PAGE_SIZE = 20;
 
 Page({
   data: {
@@ -10,6 +11,11 @@ Page({
     achievements: [],
     unlockedCount: 0,
     pointsHistory: [],
+    recordsPage: 0,
+    recordsHasMore: false,
+    recordsLoading: false,
+    recordsLoaded: false,
+    recordsError: false,
 
     // 等级配置
     levels: [
@@ -22,15 +28,21 @@ Page({
     ]
   },
 
-  onLoad() {
-    this.loadData();
-  },
-
   onShow() {
     this.loadData();
   },
 
-  loadData() {
+  onReachBottom() {
+    if (this.data.recordsHasMore && !this.data.recordsLoading) {
+      this.loadPointsHistory(this.data.recordsPage + 1);
+    }
+  },
+
+  onPullDownRefresh() {
+    this.loadData(true);
+  },
+
+  loadData(fromPullDown = false) {
     const currentUser = app.globalData.currentUser || { name: '小朋友', avatar: '' };
     const totalPoints = app.globalData.totalPoints || 0;
 
@@ -38,22 +50,83 @@ Page({
     const levelInfo = this.calculateLevel(totalPoints);
     const levelProgress = this.calculateProgress(totalPoints, levelInfo);
 
-    // 生成积分历史
-    // 说明：这里读的本地 history 已经没有任何写入方（详见 docs/SPEC_ACHIEVEMENTS_PROGRESS.md §1.1），
-    // 所以积分明细目前恒为空，需要单独用 points_records 表补，不在本次范围内
-    const history = wx.getStorageSync('history') || [];
-    const pointsHistory = this.generatePointsHistory(history);
-
     this.setData({
       currentUser,
       totalPoints,
       levelInfo,
-      levelProgress,
-      pointsHistory
+      levelProgress
     });
 
-    // 成就由后端判定
     this.loadAchievements();
+    this.loadPointsHistory(1).then(() => {
+      if (fromPullDown) wx.stopPullDownRefresh();
+    });
+  },
+
+  loadPointsHistory(page) {
+    if (page !== 1 && this.data.recordsLoading) return Promise.resolve();
+    const requestId = (this.recordsRequestId || 0) + 1;
+    this.recordsRequestId = requestId;
+    this.setData({ recordsLoading: true, recordsError: false });
+
+    return http.get('/points/records', { page, pageSize: RECORDS_PAGE_SIZE })
+      .then(result => {
+        if (requestId !== this.recordsRequestId) return;
+        const records = (result.list || []).map(item => this.formatPointsRecord(item));
+        const balance = Number(result.currentBalance) || 0;
+        app.globalData.totalPoints = balance;
+        if (app.globalData.currentUser) app.globalData.currentUser.totalPoints = balance;
+        if (app.saveUserData) app.saveUserData();
+        const levelInfo = this.calculateLevel(balance);
+        this.setData({
+          totalPoints: balance,
+          levelInfo,
+          levelProgress: this.calculateProgress(balance, levelInfo),
+          pointsHistory: page === 1 ? records : this.data.pointsHistory.concat(records),
+          recordsPage: page,
+          recordsHasMore: !!result.hasMore,
+          recordsLoading: false,
+          recordsLoaded: true,
+          recordsError: false
+        });
+      })
+      .catch(err => {
+        if (requestId !== this.recordsRequestId) return;
+        console.error('加载积分明细失败:', err);
+        this.setData({
+          pointsHistory: page === 1 ? [] : this.data.pointsHistory,
+          recordsPage: page === 1 ? 0 : this.data.recordsPage,
+          recordsHasMore: page === 1 ? false : this.data.recordsHasMore,
+          recordsLoading: false,
+          recordsLoaded: true,
+          recordsError: true
+        });
+      });
+  },
+
+  formatPointsRecord(item) {
+    const amount = Number(item.changeAmount) || 0;
+    const sourceLabels = {
+      daily_challenge: '完成科目挑战',
+      bonus: '积分奖励',
+      exchange: '兑换礼物',
+      exchange_refund: '取消兑换退还积分'
+    };
+    const sourceIcons = {
+      daily_challenge: '✅',
+      bonus: '🎁',
+      exchange: '🛍️',
+      exchange_refund: '↩️'
+    };
+    return {
+      id: item.id,
+      icon: sourceIcons[item.sourceType] || '💰',
+      title: item.description || sourceLabels[item.sourceType] || '积分变动',
+      time: String(item.createdAt || '').replace('T', ' ').slice(0, 16),
+      pointsText: amount > 0 ? `+${amount}` : String(amount),
+      positive: amount >= 0,
+      balanceAfter: item.balanceAfter
+    };
   },
 
   loadAchievements() {
@@ -114,14 +187,8 @@ Page({
     return Math.min((current / range) * 100, 100);
   },
 
-  generatePointsHistory(history) {
-    return history.slice(0, 10).map(item => ({
-      icon: '✅',
-      title: '完成每日挑战',
-      time: item.date,
-      points: item.earnedPoints,
-      timestamp: item.timestamp
-    }));
+  retryPointsHistory() {
+    return this.loadPointsHistory(this.data.recordsPage === 0 ? 1 : this.data.recordsPage + 1);
   }
 });
 
