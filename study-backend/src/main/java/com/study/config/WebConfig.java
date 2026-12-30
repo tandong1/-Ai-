@@ -14,6 +14,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final JwtInterceptor jwtInterceptor;
+    private final ProductAdminInterceptor productAdminInterceptor;
 
     /**
      * 跨域配置
@@ -33,6 +34,7 @@ public class WebConfig implements WebMvcConfigurer {
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(productAdminInterceptor).addPathPatterns("/admin/products/**");
         registry.addInterceptor(jwtInterceptor)
                 .addPathPatterns("/**")
                 // 排除不需要token的接口
@@ -40,7 +42,9 @@ public class WebConfig implements WebMvcConfigurer {
                         "/users/login",
                         "/users",
                         "/health",
-                        "/error"
+                        "/error",
+                        "/admin/products/**",
+                        "/product-admin.html"
                 );
     }
 }

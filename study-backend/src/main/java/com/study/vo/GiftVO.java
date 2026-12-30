@@ -9,6 +9,8 @@ import java.util.List;
 @Data
 public class GiftVO {
     private Long id;
+    private Boolean hasSkus;
+    private String category;
     private String name;
     private String giftType;
     private String description;

@@ -23,6 +23,10 @@ import java.util.List;
 public class GiftController {
 
     private final GiftService giftService;
+    private final com.study.service.ProductImportService productImportService;
+
+    @GetMapping("/{id}")
+    public Result<?> detail(@PathVariable long id) { return Result.success(productImportService.detail(id)); }
     private final GiftExchangeService exchangeService;
 
     @PostMapping("/exchange")

@@ -5,6 +5,9 @@ import jakarta.validation.constraints.*;
 @Getter @Setter
 public class GiftExchangeDTO {
  @NotNull public Long giftId;
+ public Long skuId;
+ public Integer expectedPoints;
+ public Integer priceVersion;
  @NotBlank @Size(max=64) @Pattern(regexp="[A-Za-z0-9_-]+") public String requestId;
  @Size(max=80) public String recipient;
  @Size(max=40) public String phone;

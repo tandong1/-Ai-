@@ -42,6 +42,8 @@ public class GiftServiceImpl implements GiftService {
     private GiftVO convertToVO(Gift gift) {
         GiftVO vo = new GiftVO();
         vo.setId(gift.getId());
+        vo.setHasSkus(gift.getHasSkus());
+        vo.setCategory(gift.getCategory());
         vo.setName(gift.getName());
         vo.setGiftType(gift.getGiftType());
         vo.setDescription(gift.getDescription());
