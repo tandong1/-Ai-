@@ -19,9 +19,10 @@
         <text class="question-number">第{{currentQuestion + 1}}题</text>
       </view>
 
-      <view class="question-content">
+      <view class="question-content" wx:if="{{currentQuestionData.question}}">
         <text class="question-text">{{currentQuestionData.question}}</text>
       </view>
+      <question-images images="{{currentQuestionData.questionImages}}" group-key="{{currentQuestionData.id}}-question" />
 
       <!-- 选择题选项 -->
       <view wx:if="{{currentQuestionData.type === 'choice'}}" class="options-list">
@@ -42,6 +43,7 @@
           class="answer-input"
           placeholder="请输入你的答案..."
           value="{{answers[currentQuestion]}}"
+          disabled="{{reviewMode}}"
           bindinput="onAnswerInput"
           maxlength="500"
           auto-height />
@@ -56,7 +58,8 @@
       <!-- 解析 -->
       <view wx:if="{{showAnalysis}}" class="analysis-box">
         <view class="analysis-title">💡 题目解析</view>
-        <text class="analysis-text">{{currentQuestionData.analysis}}</text>
+        <text class="analysis-text" wx:if="{{currentQuestionData.analysis}}">{{currentQuestionData.analysis}}</text>
+        <question-images images="{{currentQuestionData.analysisImages}}" area="analysis" group-key="{{currentQuestionData.id}}-analysis" />
 
         <view wx:if="{{showCorrectAnswer}}" class="correct-answer-box">
           <text class="correct-answer-label">正确答案：</text>
@@ -66,7 +69,7 @@
     </view>
 
     <!-- 底部按钮 -->
-    <view class="action-buttons">
+    <view class="action-buttons" wx:if="{{!reviewMode}}">
       <!-- 如果还没提交当前题 -->
       <button
         wx:if="{{!showAnalysis}}"
@@ -108,6 +111,12 @@
         </button>
       </view>
     </view>
+    <view class="action-buttons" wx:else>
+      <view class="button-group">
+        <button class="btn-secondary" wx:if="{{currentQuestion > 0}}" bindtap="prevQuestion">上一题</button>
+        <button class="btn-primary" bindtap="nextQuestion">{{currentQuestion < totalQuestions - 1 ? '下一题' : '返回结果'}}</button>
+      </view>
+    </view>
 
     <!-- 进度条 -->
     <view class="progress-bar">
@@ -131,6 +140,7 @@
       </view>
     </view>
 
-    <button class="btn-back" bindtap="backToHome">返回首页</button>
+    <button class="btn-back" bindtap="openReview">查看题目解析</button>
+    <button class="btn-back home-back" bindtap="backToHome">返回首页</button>
   </view>
 </view>

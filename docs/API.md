@@ -558,3 +558,7 @@ POST <webhook_url>
 - `GET /api/announcements/home`：返回 `Result<AnnouncementVO>`，仅取有效公告中 `sort_order DESC, publish_at DESC, id DESC` 的第一条；不受置顶影响，无有效公告时 `data=null`，不含正文。
 - `GET /api/announcements/feed?page=1&pageSize=5&excludeId=123`：返回分页完整公告（包含 `content`），排除 `excludeId` 对应公告，按 `is_pinned DESC, sort_order DESC, publish_at DESC, id DESC` 排序。pageSize 默认 5、最大 20，total 为排除后的有效条数。
 - 两个新接口沿用 JWT 和有效时间过滤；当前公告在详情页顶部展示，其他公告的全文在下方分页展示。无需数据库迁移，sort 沿用 `sort_order`。
+
+# 题目与解析图片
+
+题目逐项响应中的 `questionImages`、`analysisImages` 均为有序数组；旧数据返回空数组。管理接口、上传和部署说明见 [QUESTION_IMAGES.md](QUESTION_IMAGES.md)。

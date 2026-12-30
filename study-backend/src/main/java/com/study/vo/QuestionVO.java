@@ -16,4 +16,6 @@ public class QuestionVO {
     private String knowledgePoint;
     private String correctAnswer;
     private String analysis;
+    private List<QuestionImageVO> questionImages;
+    private List<QuestionImageVO> analysisImages;
 }

@@ -1,0 +1,12 @@
+<view class="images" wx:if="{{items.length}}">
+  <view class="image-item" wx:for="{{items}}" wx:key="assetId">
+    <view wx:if="{{item.failed}}" class="image-failed">
+      <text>{{area === 'analysis' ? '解析图片未加载，请重试' : '题目图片未加载，请重试'}}</text>
+      <button class="retry" size="mini" data-index="{{index}}" bindtap="retry">重新加载</button>
+    </view>
+    <image wx:else class="question-image" src="{{item.displayUrl}}" mode="widthFix"
+      lazy-load="{{true}}" data-index="{{index}}" bindtap="preview" binderror="failed" />
+    <text class="image-alt" wx:if="{{item.alt}}">{{item.alt}}</text>
+  </view>
+  <text class="preview-hint">点击图片放大查看</text>
+</view>

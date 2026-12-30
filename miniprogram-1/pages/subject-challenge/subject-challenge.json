@@ -1,4 +1,4 @@
 {
   "navigationBarTitleText": "答题",
-  "usingComponents": {}
+  "usingComponents": { "question-images": "/components/question-images/question-images" }
 }

@@ -26,6 +26,7 @@ Page({
 
     // 完成状态
     showResult: false,
+    reviewMode: false,
     correctCount: 0,
     totalPoints: 0  // 以后端返回的实际奖励为准
   },
@@ -138,9 +139,11 @@ Page({
         id: q.id,
         type: q.questionType,
         question: q.questionText,
+        questionImages: Array.isArray(q.questionImages) ? q.questionImages : [],
+        analysisImages: Array.isArray(q.analysisImages) ? q.analysisImages : [],
         options: cleanChoiceOptions(options),
         correctAnswer: q.correctAnswer,
-        analysis: q.analysis || '暂无解析'
+        analysis: q.analysis || ((q.analysisImages || []).length ? '' : '暂无解析')
       };
     });
 
@@ -189,9 +192,11 @@ Page({
         id: q.questionId,
         type: q.questionType,
         question: q.questionText,
+        questionImages: Array.isArray(q.questionImages) ? q.questionImages : [],
+        analysisImages: Array.isArray(q.analysisImages) ? q.analysisImages : [],
         options: cleanChoiceOptions(options),
         correctAnswer: q.correctAnswer,
-        analysis: q.analysis || '暂无解析',
+        analysis: q.analysis || ((q.analysisImages || []).length ? '' : '暂无解析'),
         userAnswer: q.userAnswer,
         isCorrect: q.isCorrect
       };
@@ -216,6 +221,7 @@ Page({
       answers: answers,
       totalPoints: data.pointsEarned === undefined ? 1 : data.pointsEarned,
       showResult: true, // 显示为已完成状态
+      reviewMode: false,
       correctCount: questions.filter(q => q.isCorrect).length
     });
 
@@ -223,6 +229,7 @@ Page({
   },
 
   selectOption: function(e) {
+    if (this.data.reviewMode) return;
     const index = e.currentTarget.dataset.index;
     const answers = this.data.answers;
     answers[this.data.currentQuestion] = index;
@@ -233,6 +240,7 @@ Page({
   },
 
   onAnswerInput: function(e) {
+    if (this.data.reviewMode) return;
     const answers = this.data.answers;
     answers[this.data.currentQuestion] = e.detail.value;
 
@@ -244,6 +252,7 @@ Page({
 
   // 提交当前题目的答案
   submitCurrentAnswer: function() {
+    if (this.data.reviewMode) return;
     const currentIndex = this.data.currentQuestion;
     const userAnswer = this.data.answers[currentIndex];
 
@@ -320,6 +329,15 @@ Page({
 
   // 下一题
   nextQuestion: function() {
+    if (this.data.reviewMode) {
+      const next = this.data.currentQuestion + 1;
+      if (next >= this.data.questions.length) this.setData({ showResult: true });
+      else {
+        this.setData({ currentQuestion: next, currentQuestionData: this.data.questions[next], showAnalysis: true, showCorrectAnswer: true });
+        this.updateProgress();
+      }
+      return;
+    }
     const currentIndex = this.data.currentQuestion;
     const attemptCount = this.data.attemptCount[currentIndex] || 0;
     const isCorrect = this.data.isCorrect;
@@ -355,6 +373,14 @@ Page({
   },
 
   prevQuestion: function() {
+    if (this.data.reviewMode) {
+      if (this.data.currentQuestion > 0) {
+        const previous = this.data.currentQuestion - 1;
+        this.setData({ currentQuestion: previous, currentQuestionData: this.data.questions[previous], showAnalysis: true, showCorrectAnswer: true });
+        this.updateProgress();
+      }
+      return;
+    }
     if (this.data.currentQuestion > 0) {
       const prevIndex = this.data.currentQuestion - 1;
 
@@ -380,6 +406,7 @@ Page({
 
   // 完成挑战
   finishChallenge: function() {
+    if (this.data.reviewMode) return;
     const that = this;
     const answers = [];
     const optionMap = ['A', 'B', 'C', 'D'];
@@ -466,7 +493,9 @@ Page({
               return {
                 ...q,
                 correctAnswer: detail.correctAnswer,
-                analysis: detail.analysis
+                analysis: detail.analysis || ((detail.analysisImages || []).length ? '' : '暂无解析'),
+                questionImages: Array.isArray(detail.questionImages) ? detail.questionImages : q.questionImages,
+                analysisImages: Array.isArray(detail.analysisImages) ? detail.analysisImages : q.analysisImages
               };
             }
             return q;
@@ -589,7 +618,16 @@ Page({
     wx.navigateBack();
   },
 
+  openReview: function() {
+    if (!this.data.questions.length) return;
+    this.setData({ showResult: false, reviewMode: true, currentQuestion: 0,
+      currentQuestionData: this.data.questions[0], showAnalysis: true, showCorrectAnswer: true,
+      currentFeedback: '' });
+    this.updateProgress();
+  },
+
   retryQuestion: function() {
+    if (this.data.reviewMode) return;
     const currentIndex = this.data.currentQuestion;
     const questions = this.data.questions.slice();
     let question = questions[currentIndex];

@@ -61,6 +61,10 @@ CREATE TABLE questions (
   options JSON COMMENT '选项（选择题）["A选项", "B选项", ...]',
   correct_answer TEXT NOT NULL COMMENT '正确答案（AI生成时提供）',
   analysis TEXT NOT NULL COMMENT '题目解析（AI生成时提供，详细说明解题思路）',
+  question_images JSON NULL,
+  analysis_images JSON NULL,
+  media_version INT NOT NULL DEFAULT 0,
+  media_locked BOOLEAN NOT NULL DEFAULT FALSE,
   knowledge_point VARCHAR(255) COMMENT '关联知识点',
   knowledge_base_id BIGINT COMMENT '来源知识库ID',
   generated_date DATE NOT NULL COMMENT '生成日期',
@@ -85,6 +89,8 @@ CREATE TABLE question_records (
   is_correct BOOLEAN NOT NULL COMMENT '是否正确',
   correct_answer TEXT NOT NULL COMMENT '正确答案（冗余，便于历史查看）',
   analysis TEXT NOT NULL COMMENT '解析（冗余，便于历史查看）',
+  question_images JSON NULL,
+  analysis_images JSON NULL,
   attempt_count INT DEFAULT 1 COMMENT '尝试次数',
   first_attempt_correct BOOLEAN COMMENT '第一次是否正确',
   time_spent INT COMMENT '答题耗时（秒）',
@@ -95,6 +101,21 @@ CREATE TABLE question_records (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='答题记录表（冗余答案和解析用于历史回顾）';
+
+CREATE TABLE question_image_assets (
+  id CHAR(36) PRIMARY KEY,
+  question_id BIGINT NOT NULL,
+  usage_type VARCHAR(16) NOT NULL,
+  object_key VARCHAR(512) NOT NULL UNIQUE,
+  content_type VARCHAR(32) NOT NULL,
+  width INT NOT NULL,
+  height INT NOT NULL,
+  size_bytes BIGINT NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_question_status (question_id, status),
+  FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
 -- 5. 错题本表

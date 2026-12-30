@@ -60,6 +60,15 @@ public class Question implements Serializable {
      */
     private String analysis;
 
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<QuestionImage> questionImages;
+
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<QuestionImage> analysisImages;
+
+    private Integer mediaVersion;
+    private Boolean mediaLocked;
+
     /**
      * 关联知识点
      */

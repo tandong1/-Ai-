@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "答题详情",
   "navigationBarBackgroundColor": "#f0f5ff",
-  "navigationBarTextStyle": "black"
+  "navigationBarTextStyle": "black",
+  "usingComponents": { "question-images": "/components/question-images/question-images" }
 }

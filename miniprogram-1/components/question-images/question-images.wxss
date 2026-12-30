@@ -1,0 +1,7 @@
+.images { margin: 16rpx 0 24rpx; }
+.image-item { margin-bottom: 18rpx; }
+.question-image { display: block; width: 100%; border-radius: 16rpx; background: #f1f5fb; }
+.image-alt { display: block; margin-top: 8rpx; font-size: 24rpx; line-height: 1.5; color: #66758c; }
+.preview-hint { display: block; text-align: center; color: #8a97aa; font-size: 22rpx; }
+.image-failed { min-height: 150rpx; padding: 24rpx; border-radius: 16rpx; background: #f4f7fc; color: #6b7891; text-align: center; }
+.retry { margin: 14rpx auto 0; color: #4169dc; background: #fff; }

@@ -24,6 +24,8 @@ public class CompletedQuestionsVO {
         private String correctAnswer;
         private Boolean isCorrect;
         private String analysis;
+        private List<QuestionImageVO> questionImages;
+        private List<QuestionImageVO> analysisImages;
         private Integer attemptCount;
         private String knowledgePoint;
     }

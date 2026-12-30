@@ -41,9 +41,10 @@
       </view>
 
       <!-- 题目内容 -->
-      <view class="question-content">
+      <view class="question-content" wx:if="{{item.questionText}}">
         <text class="question-text">{{item.questionText}}</text>
       </view>
+      <question-images images="{{item.questionImages}}" group-key="{{item.questionId}}-question" />
 
       <!-- 选项（仅选择题） -->
       <view class="options" wx:if="{{item.questionType === 'choice'}}">
@@ -79,9 +80,10 @@
       </view>
 
       <!-- 解析 -->
-      <view class="analysis" wx:if="{{item.analysis}}">
+      <view class="analysis" wx:if="{{item.analysis || item.analysisImages.length}}">
         <text class="analysis-label">💡 解析</text>
-        <text class="analysis-text">{{item.analysis}}</text>
+        <text class="analysis-text" wx:if="{{item.analysis}}">{{item.analysis}}</text>
+        <question-images images="{{item.analysisImages}}" area="analysis" group-key="{{item.questionId}}-analysis" />
       </view>
 
       <!-- 知识点 -->

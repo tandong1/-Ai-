@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>题目图片维护</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui,-apple-system,"PingFang SC",sans-serif; color:#23304a; background:#f3f6fb }
+    * { box-sizing:border-box } body { margin:0; padding:24px } main { max-width:960px; margin:auto }
+    h1 { font-size:26px; margin:0 0 6px } p { line-height:1.65 } .hint { color:#73829c; margin:0 0 20px }
+    .panel { background:white; border-radius:18px; padding:24px; margin:18px 0; box-shadow:0 8px 28px #dce4f060 }
+    .row { display:flex; gap:12px; align-items:end; flex-wrap:wrap } label { display:block; font-size:14px; font-weight:600; margin-bottom:6px }
+    input[type=text],input[type=number] { border:1px solid #ccd7e8; border-radius:9px; padding:11px 12px; font:inherit; min-width:220px }
+    input[type=file] { max-width:100% } button { border:0; border-radius:9px; padding:11px 18px; background:#4169df; color:white; font:inherit; cursor:pointer }
+    button:disabled { opacity:.5; cursor:not-allowed } button.secondary { background:#eaf0ff; color:#3156bd } button.danger { background:#fff0ef; color:#be4a45 }
+    .status { min-height:30px; color:#3156bd; margin-top:12px } .error { color:#b4413d } .meta { color:#74829a; font-size:13px }
+    .text-preview { white-space:pre-wrap; padding:14px; background:#f6f8fc; border-radius:10px; line-height:1.7 }
+    .asset { display:flex; gap:16px; border:1px solid #e1e7f1; border-radius:12px; padding:14px; margin:12px 0; align-items:center; flex-wrap:wrap }
+    .asset img { width:150px; max-height:150px; object-fit:contain; background:#f3f6fb; border-radius:8px; cursor:zoom-in }
+    .asset-fields { flex:1; min-width:220px } .asset-fields input { width:100% } .asset-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px }
+    .empty { padding:18px; color:#8b98ac; background:#f6f8fc; border-radius:10px }
+    .locked { color:#ac6325; background:#fff5e9; padding:12px; border-radius:8px }
+  </style>
+</head>
+<body><main>
+  <h1>题目图片维护</h1><p class="hint">输入独立管理员令牌与未投放的选择题 ID。上传后需要点击“保存图片顺序”才会绑定到题目。</p>
+  <section class="panel"><div class="row">
+    <div><label for="token">管理员令牌</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="仅在本页内存使用"></div>
+    <div><label for="question-id">题目 ID</label><input id="question-id" type="number" min="1" placeholder="例如 123"></div>
+    <button id="load">加载题目</button></div><div id="status" class="status" role="status"></div></section>
+  <div id="editor" hidden>
+    <section class="panel"><h2>题目核对</h2><p id="meta" class="meta"></p><div id="lock-state"></div><h3>题干文字</h3><div id="question-text" class="text-preview"></div><h3>解析文字</h3><div id="analysis-text" class="text-preview"></div></section>
+    <section class="panel"><h2>题干图片</h2><p class="meta">按显示顺序排列；最多 9 张。点击缩略图可放大。</p><div id="question-list"></div><input type="file" id="question-file" accept="image/jpeg,image/png"><button class="secondary upload" data-usage="question">上传题干图片</button></section>
+    <section class="panel"><h2>解析图片</h2><div id="analysis-list"></div><input type="file" id="analysis-file" accept="image/jpeg,image/png"><button class="secondary upload" data-usage="analysis">上传解析图片</button></section>
+    <section class="panel"><button id="save">保存图片顺序</button><p class="meta">保存采用版本校验；已投放题目只能查看，不能修改。移除绑定不会删除 OSS 中的旧文件。</p></section>
+  </div>
+</main><script>
+  const state = { id:null, version:0, locked:false, question:[], analysis:[] };
+  const $ = id => document.getElementById(id);
+  function message(text, error=false) { $('status').textContent=text; $('status').className='status'+(error?' error':''); }
+  async function api(path, options={}) {
+    const token=$('token').value.trim();
+    const response=await fetch(path, { ...options, headers:{ 'X-Question-Admin-Token':token, ...(options.headers||{}) } });
+    const body=await response.json().catch(()=>({}));
+    if (!response.ok || body.code!==200) throw new Error(body.message||'请求失败');
+    return body.data;
+  }
+  function render(usage) {
+    const list=$(usage+'-list'); list.replaceChildren();
+    if (!state[usage].length) { const empty=document.createElement('div'); empty.className='empty'; empty.textContent='暂无图片'; list.append(empty); }
+    state[usage].forEach((asset,index)=>{
+      const row=document.createElement('div'); row.className='asset';
+      const image=document.createElement('img'); image.src=asset.url; image.alt=asset.alt||'图片预览';
+      image.onclick=()=>window.open(asset.url,'_blank','noopener,noreferrer'); row.append(image);
+      const fields=document.createElement('div'); fields.className='asset-fields';
+      const label=document.createElement('label'); label.textContent='图片说明（可选，最多 200 字）'; fields.append(label);
+      const input=document.createElement('input'); input.type='text'; input.maxLength=200; input.value=asset.alt||''; input.disabled=state.locked;
+      input.oninput=()=>{asset.alt=input.value}; fields.append(input);
+      const actions=document.createElement('div'); actions.className='asset-actions';
+      [['上移',-1],['下移',1],['移除',null]].forEach(([title,delta])=>{
+        const button=document.createElement('button'); button.type='button'; button.className=delta===null?'danger':'secondary'; button.textContent=title;
+        button.disabled=state.locked||(delta!==null&&(index+delta<0||index+delta>=state[usage].length));
+        button.onclick=()=>{ if(delta===null) state[usage].splice(index,1); else { const target=index+delta; [state[usage][index],state[usage][target]]=[state[usage][target],state[usage][index]]; } render(usage); };
+        actions.append(button);
+      }); fields.append(actions); row.append(fields); list.append(row);
+    });
+  }
+  function update(data) {
+    state.id=data.id; state.version=data.mediaVersion; state.locked=!!data.mediaLocked;
+    state.question=data.questionImages||[]; state.analysis=data.analysisImages||[];
+    $('editor').hidden=false; $('meta').textContent='题目 ID '+data.id+' · '+data.questionType+' · 版本 '+data.mediaVersion;
+    $('question-text').textContent=data.questionText||'（无文字）'; $('analysis-text').textContent=data.analysis||'（无文字）';
+    $('lock-state').textContent=state.locked?'该题已投放，图片只读。':''; $('lock-state').className=state.locked?'locked':'';
+    document.querySelectorAll('.upload').forEach(button=>button.disabled=state.locked||!data.uploadEnabled);
+    $('save').disabled=state.locked; render('question'); render('analysis');
+    if (!data.uploadEnabled && !state.locked) message('上传未启用：请先配置服务端存储凭据与开关。');
+  }
+  $('load').onclick=async()=>{
+    const id=Number($('question-id').value); if(!Number.isSafeInteger(id)||id<1) return message('请输入有效的题目 ID',true);
+    message('正在加载…'); try { update(await api('admin/questions/'+id+'/images')); message('题目已加载'); } catch(e) { $('editor').hidden=true; message(e.message,true); }
+  };
+  document.querySelectorAll('.upload').forEach(button=>button.onclick=async()=>{
+    const usage=button.dataset.usage, file=$(usage+'-file').files[0];
+    if(!file) return message('请先选择图片',true);
+    if(state[usage].length>=9) return message('每个区域最多 9 张图片',true);
+    const form=new FormData(); form.append('usage',usage); form.append('file',file);
+    button.disabled=true; message('正在上传…');
+    try { state[usage].push(await api('admin/questions/'+state.id+'/image-assets',{method:'POST',body:form})); $(usage+'-file').value=''; render(usage); message('上传成功；请点击保存图片顺序'); }
+    catch(e) { message(e.message,true); } finally { button.disabled=state.locked?true:false; }
+  });
+  $('save').onclick=async()=>{
+    const payload={ mediaVersion:state.version,
+      questionImages:state.question.map(x=>({assetId:x.assetId,alt:x.alt||''})),
+      analysisImages:state.analysis.map(x=>({assetId:x.assetId,alt:x.alt||''})) };
+    $('save').disabled=true; message('正在保存…');
+    try { update(await api('admin/questions/'+state.id+'/images',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})); message('保存成功'); }
+    catch(e) { message(e.message,true); } finally { $('save').disabled=state.locked; }
+  };
+</script></body></html>

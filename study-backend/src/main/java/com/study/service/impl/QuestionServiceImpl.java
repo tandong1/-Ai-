@@ -1,6 +1,7 @@
 package com.study.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.study.dto.SubmitAnswerDTO;
 import com.study.entity.Question;
 import com.study.entity.QuestionRecord;
@@ -18,6 +19,7 @@ import com.study.vo.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +46,9 @@ public class QuestionServiceImpl implements QuestionService {
     private final UserService userService;
     private final AchievementService achievementService;
 
+    @Value("${question.storage.public-base-url:https://mini-program-nephew.s3.cn-north-1.jdcloud-oss.com}")
+    private String questionImageBaseUrl = "https://mini-program-nephew.s3.cn-north-1.jdcloud-oss.com";
+
     /**
      * 历史列表单页最大条数，防止客户端传入过大的 pageSize
      */
@@ -55,6 +60,7 @@ public class QuestionServiceImpl implements QuestionService {
     private static final int QUESTION_BATCH_SIZE = 100;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public DailyQuestionsVO getDailyQuestions(Long userId, String subject) {
         log.info("获取今日题目: userId={}, subject={}", userId, subject);
 
@@ -65,12 +71,23 @@ public class QuestionServiceImpl implements QuestionService {
                    .eq(Question::getSubject, subject)
                    .eq(Question::getGeneratedDate, today)
                    .eq(Question::getIsUsed, false)
-                   .orderByAsc(Question::getId);
+                   .orderByAsc(Question::getId)
+                   .last("FOR UPDATE");
 
         List<Question> questions = questionMapper.selectList(queryWrapper);
 
         if (questions.isEmpty()) {
             throw new BusinessException("今日还没有生成题目，请稍后再试");
+        }
+
+        // First delivery and admin save serialize on the same question row lock.
+        for (Question question : questions) {
+            if (!Boolean.TRUE.equals(question.getMediaLocked())) {
+                Question lock = new Question();
+                lock.setId(question.getId());
+                lock.setMediaLocked(true);
+                questionMapper.updateById(lock);
+            }
         }
 
         List<QuestionVO> questionVOs = questions.stream()
@@ -101,7 +118,8 @@ public class QuestionServiceImpl implements QuestionService {
         List<SubmitResultVO.QuestionResultDetail> details = new ArrayList<>();
 
         for (SubmitAnswerDTO.AnswerItem answerItem : submitDTO.getAnswers()) {
-            Question question = questionMapper.selectById(answerItem.getQuestionId());
+            Question question = questionMapper.selectOne(new QueryWrapper<Question>()
+                    .eq("id", answerItem.getQuestionId()).last("FOR UPDATE"));
             if (question == null) {
                 throw new BusinessException("题目不存在: " + answerItem.getQuestionId());
             }
@@ -133,6 +151,8 @@ public class QuestionServiceImpl implements QuestionService {
             record.setIsCorrect(isCorrect);
             record.setCorrectAnswer(question.getCorrectAnswer());
             record.setAnalysis(question.getAnalysis());
+            record.setQuestionImages(question.getQuestionImages());
+            record.setAnalysisImages(question.getAnalysisImages());
             record.setAttemptCount(attemptCount);
             record.setFirstAttemptCorrect(Integer.valueOf(1).equals(answerItem.getAttemptCount()) && isCorrect);
 
@@ -141,6 +161,7 @@ public class QuestionServiceImpl implements QuestionService {
 
             // 标记题目已使用
             question.setIsUsed(true);
+            question.setMediaLocked(true);
             questionMapper.updateById(question);
 
             // 构建详细结果
@@ -153,6 +174,8 @@ public class QuestionServiceImpl implements QuestionService {
             detail.setCorrectAnswer(question.getCorrectAnswer());
             detail.setIsCorrect(isCorrect);
             detail.setAnalysis(question.getAnalysis());
+            detail.setQuestionImages(imageViews(question.getQuestionImages()));
+            detail.setAnalysisImages(imageViews(question.getAnalysisImages()));
             detail.setAttemptCount(attemptCount);
             detail.setPointsEarned(0); // 单题不计分
             detail.setKnowledgePoint(question.getKnowledgePoint());
@@ -207,7 +230,25 @@ public class QuestionServiceImpl implements QuestionService {
     private QuestionVO convertToQuestionVO(Question question) {
         QuestionVO vo = new QuestionVO();
         BeanUtils.copyProperties(question, vo);
+        vo.setQuestionImages(imageViews(question.getQuestionImages()));
+        vo.setAnalysisImages(imageViews(question.getAnalysisImages()));
         return vo;
+    }
+
+    private List<QuestionImageVO> imageViews(List<com.study.entity.QuestionImage> images) {
+        if (images == null) return List.of();
+        String base = questionImageBaseUrl.replaceAll("/+$", "");
+        return images.stream().filter(image -> image != null && image.getObjectKey() != null
+                && image.getObjectKey().startsWith("learning/questions/"))
+                .map(image -> {
+                    QuestionImageVO vo = new QuestionImageVO();
+                    vo.setAssetId(image.getAssetId());
+                    vo.setUrl(base + "/" + image.getObjectKey());
+                    vo.setWidth(image.getWidth());
+                    vo.setHeight(image.getHeight());
+                    vo.setAlt(image.getAlt());
+                    return vo;
+                }).collect(Collectors.toList());
     }
 
     /**
@@ -269,6 +310,8 @@ public class QuestionServiceImpl implements QuestionService {
                     detail.setCorrectAnswer(record.getCorrectAnswer());
                     detail.setIsCorrect(record.getIsCorrect());
                     detail.setAnalysis(record.getAnalysis());
+                    detail.setQuestionImages(imageViews(record.getQuestionImages()));
+                    detail.setAnalysisImages(imageViews(record.getAnalysisImages()));
                     detail.setAttemptCount(record.getAttemptCount());
 
                     return detail;
@@ -321,6 +364,8 @@ public class QuestionServiceImpl implements QuestionService {
                 .map(record -> {
                     QuestionRecordVO vo = new QuestionRecordVO();
                     BeanUtils.copyProperties(record, vo);
+                    vo.setQuestionImages(imageViews(record.getQuestionImages()));
+                    vo.setAnalysisImages(imageViews(record.getAnalysisImages()));
 
                     Question question = questionMap.get(record.getQuestionId());
                     if (question != null) {
@@ -432,6 +477,8 @@ public class QuestionServiceImpl implements QuestionService {
                     detail.setCorrectAnswer(record.getCorrectAnswer());
                     detail.setIsCorrect(record.getIsCorrect());
                     detail.setAnalysis(record.getAnalysis());
+                    detail.setQuestionImages(imageViews(record.getQuestionImages()));
+                    detail.setAnalysisImages(imageViews(record.getAnalysisImages()));
                     detail.setAttemptCount(record.getAttemptCount());
                     detail.setKnowledgePoint(question.getKnowledgePoint());
 

@@ -1,15 +1,17 @@
 package com.study.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 答题记录实体
  */
 @Data
-@TableName("question_records")
+@TableName(value = "question_records", autoResultMap = true)
 public class QuestionRecord implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -29,6 +31,12 @@ public class QuestionRecord implements Serializable {
     private String correctAnswer;
 
     private String analysis;
+
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<QuestionImage> questionImages;
+
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<QuestionImage> analysisImages;
 
     private Integer attemptCount;
 

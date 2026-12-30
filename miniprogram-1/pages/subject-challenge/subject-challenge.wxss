@@ -388,3 +388,4 @@
 .stat-item { flex: 1; padding: 32rpx 12rpx; background: #e3ebff; }
 .stat-label { color: #52678f; }
 .btn-back { background: #315bd8; color: #fff; }
+.home-back { margin-top: 18rpx; background: #eaf0ff; color: #315bd8; }

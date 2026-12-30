@@ -2,6 +2,7 @@ package com.study.service;
 
 import com.study.dto.SubmitAnswerDTO;
 import com.study.entity.Question;
+import com.study.entity.QuestionImage;
 import com.study.entity.QuestionRecord;
 import com.study.entity.User;
 import com.study.mapper.QuestionMapper;
@@ -23,6 +24,7 @@ class QuestionRewardServiceTest {
     QuestionServiceImpl service;
     UserService users;
     com.study.mapper.PointsRecordMapper points;
+    QuestionRecordMapper recordMapper;
     LocalDate date = LocalDate.of(2026, 11, 24);
 
     @BeforeEach void setup() {
@@ -37,11 +39,18 @@ class QuestionRewardServiceTest {
         User user = new User(); user.setId(1L); user.setTotalPoints(10);
         when(userMapper.selectForUpdate(1L)).thenReturn(user);
         QuestionMapper questionMapper = mock(QuestionMapper.class);
-        when(questionMapper.selectById(anyLong())).thenAnswer(call -> {
-            Question q = new Question(); q.setId(call.getArgument(0)); q.setCorrectAnswer("A");
+        when(questionMapper.selectOne(any())).thenAnswer(call -> {
+            com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?> wrapper = call.getArgument(0);
+            wrapper.getSqlSegment();
+            Long id = (Long) wrapper.getParamNameValuePairs().values().iterator().next();
+            Question q = new Question(); q.setId(id); q.setCorrectAnswer("A");
+            QuestionImage image = new QuestionImage();
+            image.setAssetId("asset-1"); image.setObjectKey("learning/questions/1/question/a.png");
+            q.setQuestionImages(List.of(image));
             return q;
         });
         QuestionRecordMapper records = mock(QuestionRecordMapper.class);
+        recordMapper = records;
         when(records.selectDatabaseToday()).thenReturn(date);
         when(records.insert(any(QuestionRecord.class))).thenAnswer(call -> {
             QuestionRecord r = call.getArgument(0);
@@ -92,5 +101,15 @@ class QuestionRewardServiceTest {
     @Test void earlierWrongAnswerCannotBeOverwrittenByLaterCorrectSubmission() {
         jdbc.update("INSERT INTO question_records VALUES (1,1,'math','B',FALSE,?)",date.atStartOfDay());
         assertReward(1, answer(1,"A",1), answer(2,"A",1));
+    }
+    @Test void submissionStoresImageSnapshotAndReturnsPublicImageUrl() {
+        SubmitAnswerDTO dto = new SubmitAnswerDTO(); dto.setSubject("math"); dto.setAnswers(List.of(answer(1,"A",1)));
+        var result = service.submitAnswers(1L, dto);
+        var saved = org.mockito.ArgumentCaptor.forClass(QuestionRecord.class);
+        verify(recordMapper).insert(saved.capture());
+        assertEquals("asset-1", saved.getValue().getQuestionImages().get(0).getAssetId());
+        assertTrue(result.getDetails().get(0).getQuestionImages().get(0).getUrl()
+                .endsWith("/learning/questions/1/question/a.png"));
+        assertEquals(List.of(), result.getDetails().get(0).getAnalysisImages());
     }
 }

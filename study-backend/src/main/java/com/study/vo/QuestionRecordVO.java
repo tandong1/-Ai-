@@ -19,6 +19,8 @@ public class QuestionRecordVO {
     private String correctAnswer;
     private Boolean isCorrect;
     private String analysis;
+    private List<QuestionImageVO> questionImages;
+    private List<QuestionImageVO> analysisImages;
     private Integer attemptCount;
     private Boolean firstAttemptCorrect;
     private LocalDateTime answeredAt;

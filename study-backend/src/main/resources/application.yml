@@ -22,7 +22,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      max-request-size: 10MB
+      max-request-size: 11MB
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
@@ -50,6 +50,18 @@ ai:
     max-tokens: 4096
 
 # OSS配置（可选）
+question:
+  admin-token: ${QUESTION_ADMIN_TOKEN:}
+  storage:
+    enabled: ${QUESTION_STORAGE_ENABLED:false}
+    bucket: ${QUESTION_STORAGE_BUCKET:mini-program-nephew}
+    region: ${QUESTION_STORAGE_REGION:cn-north-1}
+    endpoint: ${QUESTION_STORAGE_ENDPOINT:https://s3.cn-north-1.jdcloud-oss.com}
+    public-base-url: ${QUESTION_STORAGE_PUBLIC_BASE_URL:https://mini-program-nephew.s3.cn-north-1.jdcloud-oss.com}
+    prefix: ${QUESTION_STORAGE_PREFIX:learning/questions/}
+    access-key-id: ${QUESTION_STORAGE_ACCESS_KEY_ID:}
+    secret-access-key: ${QUESTION_STORAGE_SECRET_ACCESS_KEY:}
+
 oss:
   access-key-id: ${OSS_ACCESS_KEY_ID:}
   access-key-secret: ${OSS_ACCESS_KEY_SECRET:}

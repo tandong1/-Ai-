@@ -47,6 +47,8 @@ Page({
 
         const questions = (data.questions || []).map(q => ({
           ...q,
+          questionImages: Array.isArray(q.questionImages) ? q.questionImages : [],
+          analysisImages: Array.isArray(q.analysisImages) ? q.analysisImages : [],
           options: cleanChoiceOptions(q.options)
         }));
         const correctCount = questions.filter(q => q.isCorrect).length;
