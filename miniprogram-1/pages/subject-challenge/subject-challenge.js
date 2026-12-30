@@ -10,7 +10,7 @@ Page({
     subjectClass: '',
     questions: [],
     currentQuestion: 0,
-    currentQuestionData: {},
+    currentQuestionData: { questionImages: [], analysisImages: [] },
     totalQuestions: 0,
     answers: {},
     optionLabels: ['A', 'B', 'C', 'D'],
@@ -91,9 +91,11 @@ Page({
           .catch(err2 => {
             wx.hideLoading();
             console.error('加载题目失败:', err2);
+            const notGenerated = err && typeof err.message === 'string'
+              && err.message.includes('今日还没有生成题目');
             wx.showModal({
               title: '提示',
-              content: '今日题目尚未生成，请稍后再试',
+              content: notGenerated ? '今日题目尚未生成，请稍后再试' : '题目加载失败，请稍后重试',
               showCancel: false,
               success: function() {
                 wx.navigateBack();

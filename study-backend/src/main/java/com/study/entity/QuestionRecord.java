@@ -1,7 +1,7 @@
 package com.study.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.study.handler.QuestionImageListTypeHandler;
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -32,10 +32,10 @@ public class QuestionRecord implements Serializable {
 
     private String analysis;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = QuestionImageListTypeHandler.class)
     private List<QuestionImage> questionImages;
 
-    @TableField(typeHandler = JacksonTypeHandler.class)
+    @TableField(typeHandler = QuestionImageListTypeHandler.class)
     private List<QuestionImage> analysisImages;
 
     private Integer attemptCount;
