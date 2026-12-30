@@ -1,3 +1,4 @@
+@import "../../styles/announcements.wxss";
 /* 太空探索：首页 */
 page { background: #f0f5ff; }
 .container { padding: 28rpx 32rpx 40rpx; }

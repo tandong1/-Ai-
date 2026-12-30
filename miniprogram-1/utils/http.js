@@ -43,7 +43,7 @@ const http = {
             if (res.data.code === 200) {
               resolve(res.data.data);
             } else {
-              wx.showToast({
+              if (!options.silent) wx.showToast({
                 title: res.data.message || '请求失败',
                 icon: 'none'
               });
@@ -51,7 +51,7 @@ const http = {
             }
           } else if (res.statusCode === 401) {
             // token过期，跳转登录
-            wx.showToast({
+            if (!options.silent) wx.showToast({
               title: '登录已过期',
               icon: 'none'
             });
@@ -62,7 +62,7 @@ const http = {
             });
             reject(res);
           } else {
-            wx.showToast({
+            if (!options.silent) wx.showToast({
               title: '网络请求失败',
               icon: 'none'
             });
@@ -71,7 +71,7 @@ const http = {
         },
         fail: (err) => {
           console.error('请求失败:', err);
-          wx.showToast({
+          if (!options.silent) wx.showToast({
             title: '网络连接失败',
             icon: 'none'
           });

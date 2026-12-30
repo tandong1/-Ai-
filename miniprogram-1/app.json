@@ -8,7 +8,9 @@
     "pages/exchange-records/exchange-records",
     "pages/history/history",
     "pages/history-detail/history-detail",
-    "pages/points/points"
+    "pages/points/points",
+    "pages/announcements/announcements",
+    "pages/announcement-detail/announcement-detail"
   ],
   "window": {
     "backgroundTextStyle": "dark",

@@ -541,3 +541,14 @@ POST <webhook_url>
   "totalQuestions": 15
 }
 ```
+
+## 公告
+
+以下接口需要现有 Bearer JWT，路径含 `/api` 上下文，无写入接口。
+
+- `GET /api/announcements?page=1&pageSize=10`：返回 `Result<PageVO<AnnouncementVO>>`，分页对象为 `{list,total,page,pageSize,hasMore}`。page >= 1，pageSize 为 1～20，首页传 3。
+- `GET /api/announcements/{id}`：返回 `Result<AnnouncementVO>`，仅可读取当前有效公告；草稿、未来发布、已过期、已停用或不存在的公告返回 HTTP 404。
+
+列表条目含 `id,title,summary,isPinned,publishAt,expireAt,updatedAt`，详情额外含纯文本 `content`。时间带北京时间 `+08:00` 偏移。按置顶、sort_order、发布时间、ID 降序排列；排序值仅供数据库维护，不返回客户端。分页参数非法返回 HTTP 400，响应仍使用 `{code,message,data,timestamp}` 封装。
+
+部署与 SQL 维护示例见 [公告维护说明](ANNOUNCEMENTS.md)。

@@ -1,0 +1,17 @@
+<view class="container">
+  <view class="announcement-panel" wx:if="{{items.length}}">
+    <view class="announcement-heading">📢 任务站公告</view>
+    <view class="announcement-row" wx:for="{{items}}" wx:key="id" bindtap="openAnnouncement" data-id="{{item.id}}" hover-class="announcement-pressed">
+      <view class="announcement-copy">
+        <view class="announcement-title"><text class="announcement-pin" wx:if="{{item.isPinned}}">置顶</text>{{item.title}}</view>
+        <text class="announcement-summary">{{item.summary}}</text>
+        <text class="announcement-date">{{item.displayDate}}</text>
+      </view>
+      <text class="announcement-arrow">→</text>
+    </view>
+  </view>
+  <view class="announcement-state" wx:if="{{loading}}">正在接收任务站消息…</view>
+  <view class="announcement-state" wx:elif="{{error}}">公告暂未加载<button class="secondary-btn" bindtap="retry">重新加载</button></view>
+  <view class="announcement-state" wx:elif="{{!items.length}}">暂时没有新公告，继续探索知识宇宙吧！</view>
+  <view class="announcement-state" wx:elif="{{!hasMore}}">已显示全部公告</view>
+</view>

@@ -1,0 +1,14 @@
+<view class="container">
+  <view class="announcement-state" wx:if="{{loading}}">正在接收任务站消息…</view>
+  <view class="announcement-state" wx:elif="{{error}}">
+    <text>{{error}}</text>
+    <button class="secondary-btn" wx:if="{{!missing}}" bindtap="load">重新加载</button>
+    <button class="secondary-btn" bindtap="back">返回</button>
+  </view>
+  <view class="announcement-panel" wx:elif="{{announcement}}">
+    <text class="detail-label">📢 任务站公告</text>
+    <view class="detail-title">{{announcement.title}}</view>
+    <text class="announcement-date">发布于 {{announcement.displayDate}}</text>
+    <text class="detail-content" selectable>{{announcement.content}}</text>
+  </view>
+</view>
