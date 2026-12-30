@@ -2,3 +2,5 @@
 .detail-label { color: #315bd8; font-size: 24rpx; }
 .detail-title { color: #1f2e52; font-size: 36rpx; font-weight: 700; margin-top: 20rpx; word-break: break-all; }
 .detail-content { display: block; font-size: 30rpx; line-height: 1.8; color: #1f2e52; margin-top: 32rpx; white-space: pre-wrap; word-break: break-all; }
+
+.other-heading { color: #1f2e52; font-size: 30rpx; font-weight: 700; margin: 8rpx 0 24rpx; }

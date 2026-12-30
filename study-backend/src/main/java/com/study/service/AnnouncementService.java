@@ -24,13 +24,37 @@ public class AnnouncementService {
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public PageVO<AnnouncementVO> list(int page, int pageSize) {
+        return page(page, pageSize, null, false);
+    }
+
+    /** Home selection deliberately ignores pinning. */
+    public AnnouncementVO home() {
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZONE);
+        var items = jdbc.query("SELECT * FROM announcements WHERE " + VISIBLE
+                + " ORDER BY sort_order DESC, publish_at DESC, id DESC LIMIT 1",
+                (rs, row) -> map(rs, false), now, now);
+        return items.isEmpty() ? null : items.get(0);
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public PageVO<AnnouncementVO> feed(int page, int pageSize, Long excludeId) {
+        return page(page, pageSize, excludeId, true);
+    }
+
+    private PageVO<AnnouncementVO> page(int page, int pageSize, Long excludeId, boolean content) {
         if (page < 1 || pageSize < 1 || pageSize > 20) throw new BusinessException(400, "分页参数不正确");
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZONE);
-        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM announcements WHERE " + VISIBLE, Long.class, now, now);
-        // Read content only to build the fallback summary; it is omitted from the list response.
-        var items = jdbc.query("SELECT * FROM announcements WHERE " + VISIBLE
+        String where = VISIBLE + (excludeId == null ? "" : " AND id <> ?");
+        var args = new java.util.ArrayList<Object>();
+        args.add(now);
+        args.add(now);
+        if (excludeId != null) args.add(excludeId);
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM announcements WHERE " + where, Long.class, args.toArray());
+        args.add(pageSize);
+        args.add(((long) page - 1) * pageSize);
+        var items = jdbc.query("SELECT * FROM announcements WHERE " + where
                 + " ORDER BY is_pinned DESC, sort_order DESC, publish_at DESC, id DESC LIMIT ? OFFSET ?",
-                (rs, row) -> map(rs, false), now, now, pageSize, ((long) page - 1) * pageSize);
+                (rs, row) -> map(rs, content), args.toArray());
         return PageVO.of(items, total == null ? 0 : total, page, pageSize);
     }
 

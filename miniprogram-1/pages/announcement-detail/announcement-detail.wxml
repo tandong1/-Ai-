@@ -7,8 +7,21 @@
   </view>
   <view class="announcement-panel" wx:elif="{{announcement}}">
     <text class="detail-label">📢 任务站公告</text>
-    <view class="detail-title">{{announcement.title}}</view>
+    <view class="detail-title"><text class="announcement-pin" wx:if="{{announcement.isPinned}}">置顶</text>{{announcement.title}}</view>
     <text class="announcement-date">发布于 {{announcement.displayDate}}</text>
     <text class="detail-content" selectable>{{announcement.content}}</text>
   </view>
+  <block wx:if="{{announcement && !loading && !error}}">
+    <view class="other-heading" wx:if="{{others.length}}">其他公告</view>
+    <view class="announcement-panel" wx:for="{{others}}" wx:key="id">
+      <text class="detail-label">📢 任务站公告</text>
+      <view class="detail-title"><text class="announcement-pin" wx:if="{{item.isPinned}}">置顶</text>{{item.title}}</view>
+      <text class="announcement-date">发布于 {{item.displayDate}}</text>
+      <text class="detail-content" selectable>{{item.content}}</text>
+    </view>
+    <view class="announcement-state" wx:if="{{otherLoading}}">正在加载其他公告…</view>
+    <view class="announcement-state" wx:elif="{{otherError}}">其他公告暂未加载<button class="secondary-btn" bindtap="loadOthers">重新加载</button></view>
+    <view class="announcement-state" wx:elif="{{otherHasMore}}"><button class="secondary-btn" bindtap="loadOthers">加载更多公告</button></view>
+    <view class="announcement-state" wx:elif="{{others.length}}">已显示全部公告</view>
+  </block>
 </view>

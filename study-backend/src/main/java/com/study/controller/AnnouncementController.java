@@ -20,6 +20,16 @@ public class AnnouncementController {
         return Result.success(service.list(page, pageSize));
     }
 
+    @GetMapping("/home")
+    public Result<?> home() { return Result.success(service.home()); }
+
+    @GetMapping("/feed")
+    public Result<?> feed(@RequestParam(defaultValue = "1") int page,
+                          @RequestParam(defaultValue = "5") int pageSize,
+                          @RequestParam(required = false) Long excludeId) {
+        return Result.success(service.feed(page, pageSize, excludeId));
+    }
+
     @GetMapping("/{id}")
     public Result<?> detail(@PathVariable long id) { return Result.success(service.detail(id)); }
 

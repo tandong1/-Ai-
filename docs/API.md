@@ -546,9 +546,15 @@ POST <webhook_url>
 
 以下接口需要现有 Bearer JWT，路径含 `/api` 上下文，无写入接口。
 
-- `GET /api/announcements?page=1&pageSize=10`：返回 `Result<PageVO<AnnouncementVO>>`，分页对象为 `{list,total,page,pageSize,hasMore}`。page >= 1，pageSize 为 1～20，首页传 3。
+- `GET /api/announcements?page=1&pageSize=10`：返回 `Result<PageVO<AnnouncementVO>>`，分页对象为 `{list,total,page,pageSize,hasMore}`。page >= 1，pageSize 为 1～20，供兼容独立摘要列表使用。
 - `GET /api/announcements/{id}`：返回 `Result<AnnouncementVO>`，仅可读取当前有效公告；草稿、未来发布、已过期、已停用或不存在的公告返回 HTTP 404。
 
 列表条目含 `id,title,summary,isPinned,publishAt,expireAt,updatedAt`，详情额外含纯文本 `content`。时间带北京时间 `+08:00` 偏移。按置顶、sort_order、发布时间、ID 降序排列；排序值仅供数据库维护，不返回客户端。分页参数非法返回 HTTP 400，响应仍使用 `{code,message,data,timestamp}` 封装。
 
 部署与 SQL 维护示例见 [公告维护说明](ANNOUNCEMENTS.md)。
+
+### 公告首页选择与详情连续阅读（2026-12-30）
+
+- `GET /api/announcements/home`：返回 `Result<AnnouncementVO>`，仅取有效公告中 `sort_order DESC, publish_at DESC, id DESC` 的第一条；不受置顶影响，无有效公告时 `data=null`，不含正文。
+- `GET /api/announcements/feed?page=1&pageSize=5&excludeId=123`：返回分页完整公告（包含 `content`），排除 `excludeId` 对应公告，按 `is_pinned DESC, sort_order DESC, publish_at DESC, id DESC` 排序。pageSize 默认 5、最大 20，total 为排除后的有效条数。
+- 两个新接口沿用 JWT 和有效时间过滤；当前公告在详情页顶部展示，其他公告的全文在下方分页展示。无需数据库迁移，sort 沿用 `sort_order`。

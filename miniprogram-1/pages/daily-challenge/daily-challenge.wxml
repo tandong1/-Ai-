@@ -22,7 +22,6 @@
   <view class="announcement-panel" wx:if="{{announcements.length}}">
     <view class="announcement-heading">
       <text>📢 任务站公告</text>
-      <view class="announcement-more" wx:if="{{announcementTotal > 3}}" bindtap="openAnnouncements">查看全部 →</view>
     </view>
     <view class="announcement-row" wx:for="{{announcements}}" wx:key="id" bindtap="openAnnouncement" data-id="{{item.id}}" hover-class="announcement-pressed">
       <view class="announcement-copy">

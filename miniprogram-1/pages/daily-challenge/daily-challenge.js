@@ -5,7 +5,6 @@ const announcements = require('../../utils/announcements.js');
 Page({
   data: {
     announcements: [],
-    announcementTotal: 0,
     scratch: { eligible: false, revealed: false },
     scratchStarted: false,
     scratchLoading: false,
@@ -36,18 +35,17 @@ Page({
   loadAnnouncements: function() {
     const request = this.announcementRequest = (this.announcementRequest || 0) + 1;
     // Keep the card in place until refresh completes to avoid shifting the subject cards.
-    return announcements.list(1, 3).then(result => {
+    return announcements.home().then(item => {
       if (request !== this.announcementRequest) return;
-      this.setData({ announcements: result.list, announcementTotal: result.total });
+      this.setData({ announcements: item ? [item] : [] });
     }).catch(() => {
-      if (request === this.announcementRequest) this.setData({ announcements: [], announcementTotal: 0 });
+      if (request === this.announcementRequest) this.setData({ announcements: [] });
     });
   },
 
   onHide: function() { this.announcementRequest = (this.announcementRequest || 0) + 1; },
   onUnload: function() { this.announcementRequest = (this.announcementRequest || 0) + 1; },
   openAnnouncement: announcements.open,
-  openAnnouncements: function() { wx.navigateTo({ url: '/pages/announcements/announcements' }); },
 
   initPage: function() {
     const date = new Date();

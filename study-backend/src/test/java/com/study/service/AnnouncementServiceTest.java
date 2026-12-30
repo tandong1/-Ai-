@@ -86,4 +86,30 @@ class AnnouncementServiceTest {
                 .andExpect(jsonPath("$.data.list[0].content").doesNotExist())
                 .andExpect(jsonPath("$.data.list[0].isPinned").value(false));
     }
+    @Test void homeSelectsBySortRatherThanPinAndFeedIncludesSortedFullContent() throws Exception {
+        add(1, true, false, 100, "2026-12-29T11:00:00", null);
+        add(2, true, true, 1, "2026-12-29T11:00:00", null);
+        add(3, true, true, 5, "2026-12-29T11:00:00", null);
+        add(4, true, false, 50, "2026-12-29T11:00:00", null);
+        add(5, false, true, 999, "2026-12-29T11:00:00", null);
+        assertEquals(1L, service.home().getId());
+        var feed = service.feed(1, 2, 1L);
+        assertEquals(3L, feed.getTotal());
+        assertEquals(3L, feed.getList().get(0).getId());
+        assertEquals(2L, feed.getList().get(1).getId());
+        assertEquals("第一段\n第二段", feed.getList().get(0).getContent());
+        assertEquals(4L, service.feed(2, 2, 1L).getList().get(0).getId());
+        mvc.perform(get("/announcements/home")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(1));
+        mvc.perform(get("/announcements/feed?excludeId=1&pageSize=2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.list[0].content").value("第一段\n第二段"));
+    }
+    @Test void homeEmptyAndVisibilityRulesApplyToFeed() {
+        assertNull(service.home());
+        add(1, true, true, 100, "2026-12-30T11:00:00", null);
+        add(2, true, true, 200, "2026-12-28T11:00:00", "2026-12-29T12:00:00");
+        assertNull(service.home());
+        assertEquals(0L, service.feed(1, 5, null).getTotal());
+        assertThrows(BusinessException.class, () -> service.feed(0, 5, null));
+    }
 }
