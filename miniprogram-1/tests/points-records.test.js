@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function loadPage(responses) {
+function loadPage(responses, wx = {}) {
   let page;
   const app = { globalData: { currentUser: { id: 3, totalPoints: 0 }, totalPoints: 0 } };
   const calls = [];
@@ -14,11 +14,19 @@ function loadPage(responses) {
       calls.push({ url, params });
       return Promise.resolve(responses.shift());
     } }),
+    wx,
     console: { error() {} }
   });
   page.setData = values => Object.assign(page.data, values);
   return { page, app, calls };
 }
+
+test('gift shop entry navigates to the registered shop page', () => {
+  let destination;
+  const { page } = loadPage([], { navigateTo(options) { destination = options.url; } });
+  page.goToShop();
+  assert.equal(destination, '/pages/shop/shop');
+});
 
 test('points page shows only recent earnings and spending with the real balance', async () => {
   const { page, app, calls } = loadPage([

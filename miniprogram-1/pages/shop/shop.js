@@ -6,6 +6,8 @@ Page({
     currentUser: {},
     totalPoints: 0,
     gifts: [],
+    giftsLoading: false,
+    giftsError: false,
     selectedGift: null,
     exchangeForm: {},
     exchangeRequestId: '',
@@ -14,7 +16,6 @@ Page({
 
   onLoad: function() {
     this.loadUserData();
-    this.loadGifts();
   },
 
   onShow: function() {
@@ -26,6 +27,7 @@ Page({
 
   loadGifts: function() {
     const that = this;
+    this.setData({ giftsLoading: true, giftsError: false });
 
     wx.showLoading({
       title: '加载中...'
@@ -35,6 +37,7 @@ Page({
     http.get('/gifts')
       .then(gifts => {
         wx.hideLoading();
+        if (!Array.isArray(gifts)) throw new Error('礼物列表数据格式错误');
 
         // 格式化礼物数据
         const formattedGifts = gifts.filter(gift => !gift.hasSkus).map(gift => ({
@@ -42,18 +45,21 @@ Page({
           name: gift.name,
           description: gift.description,
           points: gift.points,
-          images: gift.images || [],
+          images: Array.isArray(gift.images) ? gift.images : [],
           stock: gift.stock,
           giftType: gift.giftType || 'physical'
         }));
 
         that.setData({
-          gifts: formattedGifts
+          gifts: formattedGifts,
+          giftsLoading: false,
+          giftsError: false
         });
       })
       .catch(err => {
         wx.hideLoading();
         console.error('加载礼物列表失败:', err);
+        that.setData({ giftsLoading: false, giftsError: true });
 
         wx.showToast({
           title: '加载失败',
@@ -106,7 +112,7 @@ Page({
     var gift = null;
 
     for (var i = 0; i < this.data.gifts.length; i++) {
-      if (this.data.gifts[i].id === giftId) {
+      if (String(this.data.gifts[i].id) === String(giftId)) {
         gift = this.data.gifts[i];
         break;
       }

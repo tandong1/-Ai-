@@ -84,6 +84,13 @@ page {
   gap: 24rpx;
 }
 
+.gifts-state {
+  padding: 64rpx 24rpx;
+  text-align: center;
+  color: #657594;
+  font-size: 28rpx;
+}
+
 /* 礼物卡片 */
 .gift-card {
   background: #ffffff;

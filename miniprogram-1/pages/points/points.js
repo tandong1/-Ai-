@@ -153,7 +153,11 @@ Page({
 
   goToShop() {
     wx.navigateTo({
-      url: '/pages/shop/shop'
+      url: '/pages/shop/shop',
+      fail(err) {
+        console.error('打开礼物商城失败:', err);
+        wx.showToast({ title: '商城暂时无法打开，请重试', icon: 'none' });
+      }
     });
   },
 

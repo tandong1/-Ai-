@@ -23,7 +23,45 @@
 const $=id=>document.getElementById(id);let editing=null,images=[],busy=false;
 const state={pending:['待发货','pending'],shipped:['已发货','shipped'],completed:['已完成','completed'],cancelled:['已退款','cancelled']};
 function message(value){$('status').textContent=value;}
-async function api(path,body){const response=await fetch('./admin/products'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Product-Admin-Token':$('token').value},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await response.json();if(!response.ok||data.code!==200)throw Error(data.message||'请求失败');return data.data;}
+async function readApiResponse(response,action){
+  const text=await response.text();let data;
+  try{data=JSON.parse(text);}catch(_){
+    if(response.status===413)throw Error(`${action}失败：图片超过服务器上传限制，请压缩图片或提高 Nginx client_max_body_size`);
+    throw Error(`${action}失败：服务器返回 HTTP ${response.status}，但响应不是 JSON，请检查接口或代理配置`);
+  }
+  if(!response.ok||data.code!==200)throw Error(data.message||`${action}失败（HTTP ${response.status}）`);
+  return data.data;
+}
+async function api(path,body){const response=await fetch('./admin/products'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Product-Admin-Token':$('token').value},...(body===undefined?{}:{body:JSON.stringify(body)})});return readApiResponse(response,'请求');}
+async function compressImage(file){
+  let image;
+  if(typeof createImageBitmap==='function')image=await createImageBitmap(file);
+  else image=await new Promise((resolve,reject)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('图片无法解码'));};img.src=url;});
+  const maxSide=Math.max(image.width,image.height);
+  let scale=Math.min(1,1800/maxSide),width=Math.max(1,Math.round(image.width*scale)),height=Math.max(1,Math.round(image.height*scale));
+  try{
+    for(let attempt=0;attempt<8;attempt++){
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d');if(!ctx)throw Error('浏览器无法处理图片');
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(image,0,0,width,height);
+      const quality=Math.max(.5,.85-attempt*.06);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+      if(blob&&blob.size<900*1024)return {blob,name:file.name.replace(/\.[^.]+$/,'')+'.jpg'};
+      width=Math.max(1,Math.round(width*.8));height=Math.max(1,Math.round(height*.8));
+    }
+    throw Error('图片压缩后仍超过上传限制，请换一张较小的图片');
+  }finally{if(image.close)image.close();}
+}
+async function sendImage(blob,name){const form=new FormData();form.append('file',blob,name);return fetch('./admin/products/manual/images',{method:'POST',headers:{'X-Product-Admin-Token':$('token').value},body:form});}
+async function uploadImage(file){
+  let response=await sendImage(file,file.name);
+  if(response.status===413){
+    message('服务器限制原图大小，正在压缩后重试...');
+    const smaller=await compressImage(file);
+    response=await sendImage(smaller.blob,smaller.name);
+  }
+  return readApiResponse(response,'图片上传');
+}
 async function run(action){if(busy)return;busy=true;try{await action();}catch(error){message(error.message||'操作失败');}finally{busy=false;}}
 function pricePoints(value){if(!/^\d+(?:\.\d{1,2})?$/.test(value)||Number(value)<=0)return null;return Math.ceil(Math.round(Number(value)*100)*3/200);}
 function renderPrice(){const points=pricePoints($('price').value);$('priceHint').textContent=points===null?(editing?'价格留空则保留原积分':'请输入正数价格，最多两位小数'):`兑换积分：${points} 分`+(editing?'（保存后更新）':'');}
@@ -34,7 +72,7 @@ async function products(){const rows=await api('/manual');const box=$('products'
 async function orders(){const rows=await api('/orders');const box=$('orders');box.replaceChildren();if(!rows.length){box.textContent='暂无兑换订单';return;}for(const row of rows){const item=document.createElement('div');item.className='item';const label=document.createElement('div');label.textContent=`#${row.id} ${row.gift_name} ${row.sku_snapshot||''} · ${row.points_cost}积分 · ${row.recipient||''} ${row.contact_info||''} ${row.delivery_address||''}`;item.append(label);const badge=document.createElement('span');badge.className='badge '+(state[row.status]?.[1]||'');badge.textContent=state[row.status]?.[0]||row.status;item.append(badge);if(row.tracking_no){const tracking=document.createElement('span');tracking.textContent=`　${row.tracking_company||''} ${row.tracking_no}`;item.append(tracking);}if(row.status==='pending'){const ship=document.createElement('button');ship.textContent='登记发货';ship.onclick=()=>run(async()=>{const company=prompt('物流公司');if(!company)return;const tracking=prompt('物流单号');if(!tracking)return;await api('/orders/'+row.id+'/ship',{company,tracking});await orders();message('已发货');});item.append(ship);const refund=document.createElement('button');refund.textContent='取消并退积分';refund.onclick=()=>run(async()=>{const reason=prompt('退款原因');if(!reason)return;if(!confirm('确认取消订单并退还积分？'))return;await api('/orders/'+row.id+'/cancel',{reason});await orders();message('已退还积分');});item.append(refund);}if(row.status==='shipped'){const done=document.createElement('button');done.textContent='标记完成';done.onclick=()=>run(async()=>{await api('/orders/'+row.id+'/complete',{});await orders();message('订单已完成');});item.append(done);}box.append(item);}}
 $('refresh').onclick=()=>run(async()=>{await Promise.all([products(),orders()]);message('商品与订单已刷新');});
 $('new').onclick=reset;$('price').oninput=renderPrice;
-$('files').onchange=()=>run(async()=>{const files=Array.from($('files').files);if(images.length+files.length>10)throw Error('最多 10 张图片');for(const file of files){if(!['image/jpeg','image/png'].includes(file.type)||file.size>10*1024*1024)throw Error('仅支持不超过 10 MiB 的 JPEG / PNG 图片');const form=new FormData();form.append('file',file);const response=await fetch('./admin/products/manual/images',{method:'POST',headers:{'X-Product-Admin-Token':$('token').value},body:form});const data=await response.json();if(!response.ok||data.code!==200)throw Error(data.message||'图片上传失败');images.push(data.data.url);renderImages();}message(`已上传 ${files.length} 张图片，保存商品后生效`);$('files').value='';});
+$('files').onchange=()=>run(async()=>{const files=Array.from($('files').files);try{if(images.length+files.length>10)throw Error('最多 10 张图片');for(const file of files){if(!['image/jpeg','image/png'].includes(file.type)||file.size>10*1024*1024)throw Error('仅支持不超过 10 MiB 的 JPEG / PNG 图片');const result=await uploadImage(file);images.push(result.url);renderImages();}message(`已上传 ${files.length} 张图片，保存商品后生效`);}finally{$('files').value='';}});
 $('save').onclick=()=>run(async()=>{const price=$('price').value.trim();if(!editing&&pricePoints(price)===null)throw Error('请输入有效的人民币价格');if(editing&&price!==''&&pricePoints(price)===null)throw Error('价格最多两位小数');if(!images.length)throw Error('请先上传至少一张图片');const stock=Number($('stock').value),sortOrder=Number($('sortOrder').value);if(!Number.isInteger(stock)||stock<0||stock>100000||!Number.isInteger(sortOrder))throw Error('库存或排序无效');const body={name:$('name').value.trim(),priceYuan:price,description:$('description').value,stock,sortOrder,active:$('active').checked,images};const result=await api(editing?'/manual/'+editing:'/manual',body);message(`商品 #${result.id} 已保存，兑换积分 ${result.points}`);await products();reset();});
 renderPrice();
 </script></body></html>

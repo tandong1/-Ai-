@@ -50,3 +50,10 @@ test('shop keeps the original single-price gifts and omits SKU products',async()
   assert.equal(page.data.gifts.length,1);
   assert.equal(page.data.gifts[0].id,1);
 });
+test('tapping a gift opens exchange when the WXML dataset ID is a string',()=>{
+  const {page}=setup(()=>Promise.resolve({}));
+  page.data.gifts=[{id:2,name:'礼物',points:30,stock:2,giftType:'physical'}];
+  page.viewGiftDetail({currentTarget:{dataset:{id:'2'}}});
+  assert.equal(page.data.selectedGift.id,2);
+  assert.ok(page.data.exchangeRequestId);
+});

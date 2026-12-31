@@ -6,6 +6,8 @@
 
 上传接口 `POST /api/admin/products/manual/images` 接收 multipart 字段 `file`，需要 `X-Product-Admin-Token`。服务端验证 JPEG/PNG、大小和尺寸，重新编码后上传到京东云 OSS 的 `mini-program-nephew` Bucket 的 `mall/products/` 前缀；保存商品时使用上传返回的公开 HTTPS 地址。图片依数组顺序展示，小程序在多张图片时自动轮播。
 
+上传图片时，如果 Nginx 仍使用默认的约 1 MiB 请求体限制，它会在请求到达后端前返回 HTML 格式的 HTTP 413。管理页遇到 413 会自动压缩图片至 900 KiB 以下后重试。若想保留原图质量，建议在当前域名的 Nginx `server` 配置中设置 `client_max_body_size 12m;`，然后执行 `nginx -t` 和 `systemctl reload nginx`。后端的单文件限制为 10 MiB、请求限制为 11 MiB；不要把 Nginx 限制设得更小。
+
 服务器 `.env` 至少配置：
 
 ```dotenv
