@@ -9,11 +9,7 @@ Page({
     selectedGift: null,
     exchangeForm: {},
     exchangeRequestId: '',
-    submitting: false,
-    selectedSku: null,
-    detail: null,
-    detailLoading: false,
-    detailError: ''
+    submitting: false
   },
 
   onLoad: function() {
@@ -41,16 +37,14 @@ Page({
         wx.hideLoading();
 
         // 格式化礼物数据
-        const formattedGifts = gifts.map(gift => ({
+        const formattedGifts = gifts.filter(gift => !gift.hasSkus).map(gift => ({
           id: gift.id,
           name: gift.name,
           description: gift.description,
           points: gift.points,
           images: gift.images || [],
           stock: gift.stock,
-          giftType: gift.giftType || 'physical',
-          hasSkus: !!gift.hasSkus,
-          category: gift.category || ''
+          giftType: gift.giftType || 'physical'
         }));
 
         that.setData({
@@ -120,33 +114,20 @@ Page({
 
     if (!gift) return;
 
-    this.setData({ selectedGift: gift, selectedSku: null, detail: null, detailLoading: false, detailError: '', exchangeForm: {}, exchangeRequestId: Date.now() + '-' + Math.random().toString(36).slice(2) });
-    if (gift.hasSkus) this.loadGiftDetail();
-  },
+    if (this.data.totalPoints < gift.points) {
+      wx.showToast({
+        title: '积分不足，继续加油学习吧！',
+        icon: 'none',
+        duration: 2000
+      });
+      return;
+    }
 
-  loadGiftDetail: function() {
-    const gift = this.data.selectedGift;
-    if (!gift || !gift.hasSkus || this.data.detailLoading) return;
-    const requestId = (this.detailRequestId || 0) + 1;
-    this.detailRequestId = requestId;
-    this.setData({ detailLoading: true, detailError: '' });
-    http.get('/gifts/' + gift.id).then(detail => {
-      if (this.detailRequestId === requestId && this.data.selectedGift && this.data.selectedGift.id === gift.id) {
-        this.setData({ detail, detailLoading: false });
-      }
-    }).catch(() => {
-      if (this.detailRequestId === requestId && this.data.selectedGift && this.data.selectedGift.id === gift.id) {
-        this.setData({ detailError: '规格加载失败，请重试', detailLoading: false });
-      }
-    });
-  },
-
-  selectSku: function(e) {
-    if (this.data.submitting || !this.data.detail || !this.data.detail.available) return;
-    const sku = this.data.detail.skus.find(item => String(item.id) === String(e.currentTarget.dataset.id));
-    if (!sku || sku.stock < 1) return;
-    this.setData({ selectedSku: sku, selectedGift: { ...this.data.selectedGift, points: sku.points },
-      exchangeRequestId: Date.now() + '-' + Math.random().toString(36).slice(2) });
+    if (gift.stock === 0) {
+      wx.showToast({ title: '已兑完', icon: 'none' });
+      return;
+    }
+    this.setData({ selectedGift: gift, exchangeForm: {}, exchangeRequestId: Date.now() + '-' + Math.random().toString(36).slice(2) });
   },
 
   updateExchangeForm: function(e) {
@@ -154,22 +135,13 @@ Page({
   },
 
   closeExchange: function() {
-    if (!this.data.submitting) {
-      this.detailRequestId = (this.detailRequestId || 0) + 1;
-      this.setData({ selectedGift: null, selectedSku: null, detail: null, detailLoading: false, detailError: '', exchangeForm: {}, exchangeRequestId: '' });
-    }
+    if (!this.data.submitting) this.setData({ selectedGift: null, exchangeForm: {}, exchangeRequestId: '' });
   },
 
   exchangeGift: function() {
     if (this.data.submitting || !this.data.selectedGift) return;
     const gift = this.data.selectedGift;
     const form = this.data.exchangeForm;
-    if (gift.hasSkus && (!this.data.selectedSku || !this.data.detail || !this.data.detail.available)) {
-      wx.showToast({ title: '请选择可兑换的规格', icon: 'none' }); return;
-    }
-    if (this.data.totalPoints < gift.points || gift.stock === 0) {
-      wx.showToast({ title: gift.stock === 0 ? '已兑完' : '积分不足', icon: 'none' }); return;
-    }
     const required = gift.giftType === 'virtual'
       ? [['account', '账号'], ['gameName', '游戏名或平台名']]
       : [['recipient', '收货人'], ['phone', '联系电话'], ['address', '收货地址']];
@@ -181,7 +153,7 @@ Page({
     }
     this.balanceVersion = (this.balanceVersion || 0) + 1;
     this.setData({ submitting: true });
-    http.post('/gifts/exchange', { ...form, giftId: gift.id, requestId: this.data.exchangeRequestId, ...(gift.hasSkus ? { skuId: this.data.selectedSku.id, expectedPoints: this.data.selectedSku.points, priceVersion: this.data.selectedSku.version } : {}) })
+    http.post('/gifts/exchange', { ...form, giftId: gift.id, requestId: this.data.exchangeRequestId })
       .then(result => {
         const currentUser = { ...this.data.currentUser, totalPoints: result.totalPoints };
         app.globalData.currentUser = currentUser;

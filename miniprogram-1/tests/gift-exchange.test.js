@@ -38,43 +38,14 @@ test('physical address and virtual account details are required before submittin
   page.data.exchangeForm.address='';page.exchangeGift();assert.equal(calls,0);
   page.data.selectedGift.giftType='virtual';page.data.exchangeForm={account:'a'};page.exchangeGift();assert.equal(calls,0);
 });
-test('SKU exchange submits the selected specification and server price version', async()=>{
-  let payload;const {page}=setup((url,data)=>{payload=data;return Promise.resolve({totalPoints:55});});
-  page.data.selectedGift.hasSkus=true;
-  page.data.detail={available:true,skus:[{id:10,name:'蓝色',points:45,stock:1,version:3}]};
-  page.selectSku({currentTarget:{dataset:{id:10}}});
-  page.exchangeGift();await tick();
-  assert.equal(payload.skuId,10);assert.equal(payload.expectedPoints,45);assert.equal(payload.priceVersion,3);
-});
-test('SKU exchange is blocked until a valid specification is selected',()=>{
-  let calls=0;const {page}=setup(()=>{calls++;return Promise.resolve({});});
-  page.data.selectedGift.hasSkus=true;
-  page.data.detail={available:true,skus:[{id:10,points:30,stock:0,version:1}]};
-  page.selectSku({currentTarget:{dataset:{id:10}}});
-  page.exchangeGift();assert.equal(calls,0);
-});
-test('insufficient points do not prevent browsing a gift',()=>{
-  const {page}=setup(()=>Promise.resolve({}));
-  page.data.totalPoints=0;page.data.selectedGift=null;
-  page.data.gifts=[{id:3,points:30,stock:2,giftType:'physical'}];
-  page.viewGiftDetail({currentTarget:{dataset:{id:3}}});
-  assert.equal(page.data.selectedGift.id,3);
-});
-test('failed SKU detail load can be retried without losing the selected gift',async()=>{
-  let calls=0;
-  const {page}=setup(()=>Promise.resolve({}),()=>{
-    calls++;
-    return calls===1?Promise.reject(new Error('network')):Promise.resolve({available:true,skus:[]});
-  });
-  page.data.gifts=[{id:3,points:30,stock:2,giftType:'physical',hasSkus:true}];
-  page.viewGiftDetail({currentTarget:{dataset:{id:3}}});
+test('shop keeps the original single-price gifts and omits SKU products',async()=>{
+  const gifts=[
+    {id:1,name:'原有礼物',points:30,stock:2,hasSkus:false},
+    {id:2,name:'多规格商品',points:30,stock:2,hasSkus:true}
+  ];
+  const {page}=setup(()=>Promise.resolve({}),()=>Promise.resolve(gifts));
+  page.loadGifts();
   await tick();
-  assert.equal(page.data.selectedGift.id,3);
-  assert.equal(page.data.detailError,'规格加载失败，请重试');
-  assert.equal(page.data.detailLoading,false);
-  page.loadGiftDetail();
-  await tick();
-  assert.equal(calls,2);
-  assert.equal(page.data.detail.available,true);
-  assert.equal(page.data.detailError,'');
+  assert.equal(page.data.gifts.length,1);
+  assert.equal(page.data.gifts[0].id,1);
 });
