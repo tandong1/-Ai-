@@ -91,6 +91,7 @@
   <view class="points-detail-section">
     <view class="section-header">
       <text class="section-title">💰 积分明细</text>
+      <text class="section-subtitle">最近 5 条</text>
     </view>
 
     <view class="detail-list" wx:if="{{pointsHistory.length > 0}}">
@@ -116,9 +117,6 @@
     <view class="empty-detail" wx:elif="{{recordsLoaded && pointsHistory.length === 0}}">
       <text class="empty-icon">📝</text>
       <text class="empty-text">暂无积分记录</text>
-    </view>
-    <view class="records-more" wx:if="{{pointsHistory.length > 0 && recordsHasMore}}" bindtap="retryPointsHistory">
-      <text>{{recordsLoading ? '加载中...' : (recordsError ? '加载失败，点击重试' : '加载更多') }}</text>
     </view>
   </view>
 </view>

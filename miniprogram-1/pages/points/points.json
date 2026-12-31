@@ -1,6 +1,5 @@
 {
   "navigationBarTitleText": "我的积分",
   "usingComponents": {},
-  "enablePullDownRefresh": true,
-  "onReachBottomDistance": 100
+  "enablePullDownRefresh": true
 }

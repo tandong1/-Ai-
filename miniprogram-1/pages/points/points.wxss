@@ -391,13 +391,6 @@
   color: #8995aa;
 }
 
-.records-more {
-  padding: 28rpx;
-  text-align: center;
-  color: #315bd8;
-  font-size: 26rpx;
-}
-
 /* 空状态 */
 .empty-detail {
   background: #ffffff;

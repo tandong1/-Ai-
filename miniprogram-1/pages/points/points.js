@@ -1,6 +1,6 @@
 const app = getApp();
 const http = require('../../utils/http.js');
-const RECORDS_PAGE_SIZE = 20;
+const RECENT_RECORDS_LIMIT = 5;
 
 Page({
   data: {
@@ -11,8 +11,6 @@ Page({
     achievements: [],
     unlockedCount: 0,
     pointsHistory: [],
-    recordsPage: 0,
-    recordsHasMore: false,
     recordsLoading: false,
     recordsLoaded: false,
     recordsError: false,
@@ -30,12 +28,6 @@ Page({
 
   onShow() {
     this.loadData();
-  },
-
-  onReachBottom() {
-    if (this.data.recordsHasMore && !this.data.recordsLoading) {
-      this.loadPointsHistory(this.data.recordsPage + 1);
-    }
   },
 
   onPullDownRefresh() {
@@ -58,21 +50,21 @@ Page({
     });
 
     this.loadAchievements();
-    this.loadPointsHistory(1).then(() => {
+    this.loadPointsHistory().then(() => {
       if (fromPullDown) wx.stopPullDownRefresh();
     });
   },
 
-  loadPointsHistory(page) {
-    if (page !== 1 && this.data.recordsLoading) return Promise.resolve();
+  loadPointsHistory() {
     const requestId = (this.recordsRequestId || 0) + 1;
     this.recordsRequestId = requestId;
     this.setData({ recordsLoading: true, recordsError: false });
 
-    return http.get('/points/records', { page, pageSize: RECORDS_PAGE_SIZE })
+    return http.get('/points/records', { page: 1, pageSize: RECENT_RECORDS_LIMIT })
       .then(result => {
         if (requestId !== this.recordsRequestId) return;
-        const records = (result.list || []).map(item => this.formatPointsRecord(item));
+        const records = (result.list || []).slice(0, RECENT_RECORDS_LIMIT)
+          .map(item => this.formatPointsRecord(item));
         const balance = Number(result.currentBalance) || 0;
         app.globalData.totalPoints = balance;
         if (app.globalData.currentUser) app.globalData.currentUser.totalPoints = balance;
@@ -82,9 +74,7 @@ Page({
           totalPoints: balance,
           levelInfo,
           levelProgress: this.calculateProgress(balance, levelInfo),
-          pointsHistory: page === 1 ? records : this.data.pointsHistory.concat(records),
-          recordsPage: page,
-          recordsHasMore: !!result.hasMore,
+          pointsHistory: records,
           recordsLoading: false,
           recordsLoaded: true,
           recordsError: false
@@ -94,9 +84,7 @@ Page({
         if (requestId !== this.recordsRequestId) return;
         console.error('加载积分明细失败:', err);
         this.setData({
-          pointsHistory: page === 1 ? [] : this.data.pointsHistory,
-          recordsPage: page === 1 ? 0 : this.data.recordsPage,
-          recordsHasMore: page === 1 ? false : this.data.recordsHasMore,
+          pointsHistory: [],
           recordsLoading: false,
           recordsLoaded: true,
           recordsError: true
@@ -188,7 +176,7 @@ Page({
   },
 
   retryPointsHistory() {
-    return this.loadPointsHistory(this.data.recordsPage === 0 ? 1 : this.data.recordsPage + 1);
+    return this.loadPointsHistory();
   }
 });
 
