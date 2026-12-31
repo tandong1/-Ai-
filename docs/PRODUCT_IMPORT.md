@@ -14,13 +14,22 @@
 
 ## 部署
 
-1. 备份数据库，已有库只执行一次 `docs/migrations/20261203_product_import.sql`。新库使用 `docs/init.sql`，不要重复执行增量脚本。数据库必须先迁移，才能部署新后端。
+1. 备份数据库，已有库执行 `docs/migrations/20261231_repair_product_import.sql` 补齐商品表和字段；该脚本可重复执行，适用于此前迁移只执行一部分的库。新库使用 `docs/init.sql`。数据库必须先迁移，才能部署新后端。Docker 的初始化脚本只在数据库目录首次创建时运行，重启服务不会补建字段。
 2. 使用 `openssl rand -hex 32` 生成独立的 `PRODUCT_ADMIN_TOKEN`，放入服务器 `.env`。至少 32 字符；未配置时管理 API 拒绝访问。令牌只给运营管理员，不能分发给小程序用户。
 3. 重建后端并发布小程序。管理页面地址为后端的 `/api/product-admin.html`，生产环境须通过 HTTPS 访问。用户 JWT 不具备管理权限。
 4. 打开页面填入管理员令牌，粘贴包含 `goods_id` 的拼多多 HTTPS 商品详情链接创建待补全草稿；也可导入单个草稿 JSON，或使用下方脚本批量导入候选草稿。短链和不含稳定商品 ID 的链接暂不支持直接在页面创建草稿。
 5. 发布前确认 Bucket 不允许匿名上传、覆盖和删除；商品图片可公开读取。配置小程序图片访问域名。
 
 本代码未自动执行生产迁移或部署；以实际执行记录为准。原有商品的积分不重算。现有 `shop.wxss` 的用户修改未被本功能覆盖。
+
+服务器在项目目录执行（备份文件保存在当前目录）：
+
+```sh
+docker compose exec -T mysql sh -c 'exec mysqldump --single-transaction --no-tablespaces -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > "study_system_$(date +%Y%m%d_%H%M%S).sql"
+docker compose exec -T mysql sh -c 'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < docs/migrations/20261231_repair_product_import.sql
+```
+
+第二条命令无报错即完成补齐，无需重启后端。若仍报缺少字段，检查命令连接的数据库是否与后端 `DB_NAME` 相同。
 
 ## 运行采集工具
 
