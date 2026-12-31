@@ -3,6 +3,7 @@ package com.study.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.study.common.Result;
 import com.study.service.QuestionImageAdminService;
+import com.study.vo.RecentQuestionVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,11 +11,16 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/admin/questions")
 @RequiredArgsConstructor
 public class QuestionImageAdminController {
     private final QuestionImageAdminService images;
+
+    @GetMapping("/recent")
+    public Result<List<RecentQuestionVO>> recent() { return Result.success(images.recent()); }
 
     @GetMapping("/{id}/images")
     public Result<?> get(@PathVariable long id) { return Result.success(images.get(id)); }

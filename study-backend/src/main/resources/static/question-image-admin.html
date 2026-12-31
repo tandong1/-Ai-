@@ -20,14 +20,22 @@
     .asset-fields { flex:1; min-width:220px } .asset-fields input { width:100% } .asset-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px }
     .empty { padding:18px; color:#8b98ac; background:#f6f8fc; border-radius:10px }
     .locked { color:#ac6325; background:#fff5e9; padding:12px; border-radius:8px }
+    .recent-list { max-height:380px; overflow:auto; margin-top:14px }
+    .recent-item { display:block; width:100%; text-align:left; margin:0 0 8px; padding:12px 14px; background:#f6f8fc; color:#23304a; border:1px solid #e1e7f1 }
+    .recent-item:hover, .recent-item:focus-visible { background:#eaf0ff; border-color:#9ab0ef }
+    .recent-meta { display:block; color:#60718e; font-size:13px; margin-bottom:4px }
+    .recent-text { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   </style>
 </head>
 <body><main>
-  <h1>题目图片维护</h1><p class="hint">输入独立管理员令牌与未投放的选择题 ID。上传后需要点击“保存图片顺序”才会绑定到题目。</p>
+  <h1>题目图片维护</h1><p class="hint">输入管理员令牌后，从最近题目列表选择，或手动输入题目 ID。上传后需要点击“保存图片顺序”才会绑定到题目。</p>
   <section class="panel"><div class="row">
     <div><label for="token">管理员令牌</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="仅在本页内存使用"></div>
     <div><label for="question-id">题目 ID</label><input id="question-id" type="number" min="1" placeholder="例如 123"></div>
     <button id="load">加载题目</button></div><div id="status" class="status" role="status"></div></section>
+  <section class="panel"><div class="row"><div><h2>最近的选择题</h2><p class="meta">显示最新 20 道题；已投放的题目只能查看图片。</p></div><button id="load-recent" class="secondary">刷新列表</button></div>
+    <div id="recent-list" class="recent-list"><div class="empty">输入管理员令牌后点击“刷新列表”</div></div>
+  </section>
   <div id="editor" hidden>
     <section class="panel"><h2>题目核对</h2><p id="meta" class="meta"></p><div id="lock-state"></div><h3>题干文字</h3><div id="question-text" class="text-preview"></div><h3>解析文字</h3><div id="analysis-text" class="text-preview"></div></section>
     <section class="panel"><h2>题干图片</h2><p class="meta">按显示顺序排列；最多 9 张。点击缩略图可放大。</p><div id="question-list"></div><input type="file" id="question-file" accept="image/jpeg,image/png"><button class="secondary upload" data-usage="question">上传题干图片</button></section>
@@ -40,6 +48,7 @@
   function message(text, error=false) { $('status').textContent=text; $('status').className='status'+(error?' error':''); }
   async function api(path, options={}) {
     const token=$('token').value.trim();
+    if (!token) throw new Error('请先输入管理员令牌');
     const response=await fetch(path, { ...options, headers:{ 'X-Question-Admin-Token':token, ...(options.headers||{}) } });
     const body=await response.json().catch(()=>({}));
     if (!response.ok || body.code!==200) throw new Error(body.message||'请求失败');
@@ -75,9 +84,36 @@
     $('save').disabled=state.locked; render('question'); render('analysis');
     if (!data.uploadEnabled && !state.locked) message('上传未启用：请先配置服务端存储凭据与开关。');
   }
-  $('load').onclick=async()=>{
+  async function loadQuestion(id) {
+    $('question-id').value=id;
+    message('正在加载…');
+    try {
+      const data=await api('admin/questions/'+id+'/images'); update(data);
+      if (data.uploadEnabled || data.mediaLocked) message('题目已加载');
+      $('editor').scrollIntoView({behavior:'smooth',block:'start'});
+    } catch(e) { $('editor').hidden=true; message(e.message,true); }
+  }
+  $('load').onclick=()=>{
     const id=Number($('question-id').value); if(!Number.isSafeInteger(id)||id<1) return message('请输入有效的题目 ID',true);
-    message('正在加载…'); try { update(await api('admin/questions/'+id+'/images')); message('题目已加载'); } catch(e) { $('editor').hidden=true; message(e.message,true); }
+    loadQuestion(id);
+  };
+  $('load-recent').onclick=async()=>{
+    const list=$('recent-list'); $('load-recent').disabled=true; message('正在加载最近题目…');
+    try {
+      const recent=await api('admin/questions/recent'); list.replaceChildren();
+      if (!recent.length) { const empty=document.createElement('div'); empty.className='empty'; empty.textContent='暂无选择题'; list.append(empty); }
+      const subjects={math:'数学',english:'英语',chinese:'语文'};
+      recent.forEach(item=>{
+        const button=document.createElement('button'); button.type='button'; button.className='recent-item';
+        const meta=document.createElement('span'); meta.className='recent-meta';
+        meta.textContent='#'+item.id+' · '+(subjects[item.subject]||item.subject||'未分类')+' · 用户 '+item.userId
+          +' · '+(item.generatedDate||'无日期')+' · '+(item.mediaLocked?'已投放，仅可查看':'可维护');
+        const summary=document.createElement('span'); summary.className='recent-text';
+        summary.textContent=item.questionText||'（仅图片）'; button.append(meta,summary);
+        button.onclick=()=>loadQuestion(item.id); list.append(button);
+      });
+      message('最近题目已加载');
+    } catch(e) { message(e.message,true); } finally { $('load-recent').disabled=false; }
   };
   document.querySelectorAll('.upload').forEach(button=>button.onclick=async()=>{
     const usage=button.dataset.usage, file=$(usage+'-file').files[0];

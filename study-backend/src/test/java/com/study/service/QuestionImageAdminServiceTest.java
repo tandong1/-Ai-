@@ -80,4 +80,22 @@ class QuestionImageAdminServiceTest {
                 new MockMultipartFile("file", "fake.png", "image/png", "not a PNG".getBytes())));
         assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, fake.getStatusCode());
     }
+
+    @Test void recentQuestionsShowLatestChoicesAndEffectiveLockState() {
+        jdbc.execute("ALTER TABLE questions ADD COLUMN user_id BIGINT");
+        jdbc.execute("ALTER TABLE questions ADD COLUMN subject VARCHAR(20)");
+        jdbc.execute("ALTER TABLE questions ADD COLUMN generated_date DATE");
+        jdbc.execute("UPDATE questions SET user_id=3,subject='math',generated_date='2026-12-30' WHERE id=1");
+        jdbc.execute("INSERT INTO questions (id,user_id,subject,question_text,question_type,generated_date,media_locked,is_used) "
+                + "VALUES (2,3,'math','填空题','fill','2026-12-30',FALSE,FALSE),"
+                + "(3,4,'english','新选择题','choice','2026-12-31',FALSE,TRUE)");
+
+        var recent = service.recent();
+        assertEquals(2, recent.size());
+        assertEquals(3L, recent.get(0).getId());
+        assertEquals("新选择题", recent.get(0).getQuestionText());
+        assertTrue(recent.get(0).getMediaLocked());
+        assertEquals(1L, recent.get(1).getId());
+        assertFalse(recent.get(1).getMediaLocked());
+    }
 }

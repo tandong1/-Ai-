@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.study.entity.Question;
 import com.study.entity.QuestionImage;
 import com.study.mapper.QuestionMapper;
+import com.study.vo.RecentQuestionVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -53,6 +54,24 @@ public class QuestionImageAdminService {
     @Value("${question.storage.prefix:learning/questions/}") private String prefix;
     @Value("${question.storage.access-key-id:}") private String accessKey;
     @Value("${question.storage.secret-access-key:}") private String secretKey;
+
+    /** Recent editable question type, including already delivered rows for inspection. */
+    public List<RecentQuestionVO> recent() {
+        return jdbc.query("SELECT id,user_id,subject,LEFT(question_text,120) AS question_text,"
+                        + "generated_date,media_locked,is_used FROM questions "
+                        + "WHERE question_type='choice' ORDER BY id DESC LIMIT 20",
+                (rs, row) -> {
+                    RecentQuestionVO item = new RecentQuestionVO();
+                    item.setId(rs.getLong("id"));
+                    item.setUserId(rs.getLong("user_id"));
+                    item.setSubject(rs.getString("subject"));
+                    item.setQuestionText(rs.getString("question_text"));
+                    java.sql.Date date = rs.getDate("generated_date");
+                    item.setGeneratedDate(date == null ? null : date.toLocalDate());
+                    item.setMediaLocked(rs.getBoolean("media_locked") || rs.getBoolean("is_used"));
+                    return item;
+                });
+    }
 
     public Map<String, Object> get(long id) {
         Question q = questions.selectById(id);
