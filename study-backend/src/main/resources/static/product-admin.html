@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>商品管理</title>
 <style>
-:root{font:16px/1.5 system-ui,sans-serif;color:#243454;background:#f2f5fb}*{box-sizing:border-box}body{max-width:1100px;margin:28px auto;padding:0 18px}h1{margin:0 0 6px;font-size:28px}h2{font-size:20px;margin:0 0 12px}p{margin:8px 0;color:#667797}section{background:white;padding:22px;border-radius:16px;margin:18px 0;box-shadow:0 3px 14px #1934540b}label{display:block;font-weight:600;margin:10px 0}input,textarea,button{font:inherit;border:1px solid #ccd7e7;border-radius:9px;padding:10px}input:not([type=checkbox]):not([type=file]),textarea{display:block;width:100%;margin-top:5px}textarea{min-height:84px}button{cursor:pointer;background:#ecf2ff;color:#2850a9;margin:4px}button.primary{background:#4668db;color:white;border-color:#4668db}button:disabled{opacity:.5;cursor:default}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hint{font-size:14px;color:#7383a1}.item{border-top:1px solid #e7edf6;padding:12px 0}.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.thumb{width:130px}.thumb img{width:120px;height:120px;object-fit:cover;border-radius:9px;background:#edf2fb}.thumb button{padding:3px 8px;margin:2px}#status{min-height:26px;white-space:pre-wrap;color:#9b5100}.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-weight:700;font-size:13px}.pending{background:#fff1c2;color:#976000}.shipped,.completed{background:#dcf6e6;color:#197747}.cancelled{background:#ffe4e5;color:#c1333d}@media(max-width:650px){.grid{display:block}.thumb{width:90px}.thumb img{width:85px;height:85px}}
+:root{font:16px/1.5 system-ui,sans-serif;color:#243454;background:#f2f5fb}*{box-sizing:border-box}body{max-width:1100px;margin:28px auto;padding:0 18px}h1{margin:0 0 6px;font-size:28px}h2{font-size:20px;margin:0 0 12px}p{margin:8px 0;color:#667797}section{background:white;padding:22px;border-radius:16px;margin:18px 0;box-shadow:0 3px 14px #1934540b}label{display:block;font-weight:600;margin:10px 0}input,textarea,button{font:inherit;border:1px solid #ccd7e7;border-radius:9px;padding:10px}input:not([type=checkbox]):not([type=file]),textarea{display:block;width:100%;margin-top:5px}textarea{min-height:84px}button{cursor:pointer;background:#ecf2ff;color:#2850a9;margin:4px}button.primary{background:#4668db;color:white;border-color:#4668db}button:disabled{opacity:.5;cursor:default}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hint{font-size:14px;color:#7383a1}.item{border-top:1px solid #e7edf6;padding:12px 0}.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.thumb{width:130px}.thumb img{width:120px;height:120px;object-fit:cover;border-radius:9px;background:#edf2fb}.thumb button{padding:3px 8px;margin:2px}#status,.operation-status{min-height:26px;white-space:pre-wrap;color:#9b5100}.operation-status:empty{display:none}.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-weight:700;font-size:13px}.pending{background:#fff1c2;color:#976000}.shipped,.completed{background:#dcf6e6;color:#197747}.cancelled{background:#ffe4e5;color:#c1333d}@media(max-width:650px){.grid{display:block}.thumb{width:90px}.thumb img{width:85px;height:85px}}
 </style></head>
 <body>
 <h1>商品管理</h1><p>手工填写商品并上传图片。人民币价格按 1 元 = 1.5 积分向上取整，兑换时使用数据库中的积分。</p>
@@ -14,15 +14,17 @@
 <div class="grid"><label>库存<input id="stock" type="number" min="0" max="100000" step="1" value="1"></label><label>排序（数字越小越靠前）<input id="sortOrder" type="number" step="1" value="0"></label></div>
 <label>商品描述<textarea id="description" maxlength="20000"></textarea></label>
 <label>商品图片（JPEG / PNG，单张不超过 10 MiB，最多 10 张）<input id="files" type="file" accept="image/jpeg,image/png" multiple></label>
+<p id="uploadStatus" class="operation-status" role="status" aria-live="polite"></p>
 <p class="hint">图片按下方顺序在小程序中轮播；上传成功后点击“保存商品”才会绑定。编辑商品时价格留空表示不改积分。</p>
 <div id="images" class="thumbs"></div><label><input id="active" type="checkbox" checked> 上架展示</label>
-<div class="row"><button id="save" class="primary">保存商品</button><button id="new">新建另一件</button></div></section>
+<div class="row"><button id="save" class="primary">保存商品</button><button id="new">新建另一件</button></div>
+<p id="saveStatus" class="operation-status" role="status" aria-live="polite"></p></section>
 <section><h2>普通商品</h2><div id="products" class="hint">填写管理员凭据后加载</div></section>
 <section><h2>兑换订单</h2><div id="orders" class="hint">填写管理员凭据后加载</div></section>
 <script>
 const $=id=>document.getElementById(id);let editing=null,images=[],busy=false;
 const state={pending:['待发货','pending'],shipped:['已发货','shipped'],completed:['已完成','completed'],cancelled:['已退款','cancelled']};
-function message(value){$('status').textContent=value;}
+function message(value,target){$('status').textContent=value;if(target)$(target).textContent=value;}
 async function readApiResponse(response,action){
   const text=await response.text();let data;
   try{data=JSON.parse(text);}catch(_){
@@ -56,23 +58,30 @@ async function sendImage(blob,name){const form=new FormData();form.append('file'
 async function uploadImage(file){
   let response=await sendImage(file,file.name);
   if(response.status===413){
-    message('服务器限制原图大小，正在压缩后重试...');
+    message('服务器限制原图大小，正在压缩后重试...','uploadStatus');
     const smaller=await compressImage(file);
     response=await sendImage(smaller.blob,smaller.name);
   }
   return readApiResponse(response,'图片上传');
 }
-async function run(action){if(busy)return;busy=true;try{await action();}catch(error){message(error.message||'操作失败');}finally{busy=false;}}
+async function run(action,target,button,working){
+  if(busy){message('请等待当前操作完成',target);return;}
+  busy=true;
+  if(target)$(target).textContent='';
+  if(button){button.disabled=true;button.textContent=working;}
+  try{await action();}catch(error){message(error.message||'操作失败',target);}
+  finally{busy=false;if(button){button.disabled=false;button.textContent=button=== $('save')?'保存商品':'加载商品与订单';}}
+}
 function pricePoints(value){if(!/^\d+(?:\.\d{1,2})?$/.test(value)||Number(value)<=0)return null;return Math.ceil(Math.round(Number(value)*100)*3/200);}
 function renderPrice(){const points=pricePoints($('price').value);$('priceHint').textContent=points===null?(editing?'价格留空则保留原积分':'请输入正数价格，最多两位小数'):`兑换积分：${points} 分`+(editing?'（保存后更新）':'');}
 function renderImages(){const box=$('images');box.replaceChildren();images.forEach((url,index)=>{const item=document.createElement('div');item.className='thumb';const img=document.createElement('img');img.src=url;img.alt=`商品图 ${index+1}`;item.append(img);for(const [label,target] of [['↑',index-1],['↓',index+1],['删除',-1]]){const button=document.createElement('button');button.textContent=label;button.disabled=label!=='删除'&&(target<0||target>=images.length);button.onclick=()=>{if(target===-1)images.splice(index,1);else [images[index],images[target]]=[images[target],images[index]];renderImages();};item.append(button);}box.append(item);});}
-function reset(){editing=null;images=[];$('editorTitle').textContent='新增商品';for(const id of ['name','price','description'])$(id).value='';$('stock').value='1';$('sortOrder').value='0';$('active').checked=true;$('files').value='';renderImages();renderPrice();}
+function reset(){editing=null;images=[];$('editorTitle').textContent='新增商品';for(const id of ['name','price','description'])$(id).value='';$('stock').value='1';$('sortOrder').value='0';$('active').checked=true;$('files').value='';$('uploadStatus').textContent='';renderImages();renderPrice();}
 function edit(row){editing=row.id;images=[...(row.images||[])];$('editorTitle').textContent=`编辑商品 #${row.id}`;$('name').value=row.name;$('price').value='';$('description').value=row.description||'';$('stock').value=row.stock;$('sortOrder').value=row.sortOrder;$('active').checked=!!row.active;renderImages();renderPrice();$('editor').scrollIntoView({behavior:'smooth'});message(`当前积分 ${row.points}，改价时填写人民币价格`);}
 async function products(){const rows=await api('/manual');const box=$('products');box.replaceChildren();if(!rows.length){box.textContent='暂无商品';return;}for(const row of rows){const item=document.createElement('div');item.className='item row';const label=document.createElement('span');label.textContent=`#${row.id} ${row.name} · ${row.points}积分 · 库存${row.stock} · ${row.active?'上架':'下架'}`;item.append(label);const button=document.createElement('button');button.textContent='编辑';button.onclick=()=>edit(row);item.append(button);box.append(item);}}
 async function orders(){const rows=await api('/orders');const box=$('orders');box.replaceChildren();if(!rows.length){box.textContent='暂无兑换订单';return;}for(const row of rows){const item=document.createElement('div');item.className='item';const label=document.createElement('div');label.textContent=`#${row.id} ${row.gift_name} ${row.sku_snapshot||''} · ${row.points_cost}积分 · ${row.recipient||''} ${row.contact_info||''} ${row.delivery_address||''}`;item.append(label);const badge=document.createElement('span');badge.className='badge '+(state[row.status]?.[1]||'');badge.textContent=state[row.status]?.[0]||row.status;item.append(badge);if(row.tracking_no){const tracking=document.createElement('span');tracking.textContent=`　${row.tracking_company||''} ${row.tracking_no}`;item.append(tracking);}if(row.status==='pending'){const ship=document.createElement('button');ship.textContent='登记发货';ship.onclick=()=>run(async()=>{const company=prompt('物流公司');if(!company)return;const tracking=prompt('物流单号');if(!tracking)return;await api('/orders/'+row.id+'/ship',{company,tracking});await orders();message('已发货');});item.append(ship);const refund=document.createElement('button');refund.textContent='取消并退积分';refund.onclick=()=>run(async()=>{const reason=prompt('退款原因');if(!reason)return;if(!confirm('确认取消订单并退还积分？'))return;await api('/orders/'+row.id+'/cancel',{reason});await orders();message('已退还积分');});item.append(refund);}if(row.status==='shipped'){const done=document.createElement('button');done.textContent='标记完成';done.onclick=()=>run(async()=>{await api('/orders/'+row.id+'/complete',{});await orders();message('订单已完成');});item.append(done);}box.append(item);}}
-$('refresh').onclick=()=>run(async()=>{await Promise.all([products(),orders()]);message('商品与订单已刷新');});
-$('new').onclick=reset;$('price').oninput=renderPrice;
-$('files').onchange=()=>run(async()=>{const files=Array.from($('files').files);try{if(images.length+files.length>10)throw Error('最多 10 张图片');for(const file of files){if(!['image/jpeg','image/png'].includes(file.type)||file.size>10*1024*1024)throw Error('仅支持不超过 10 MiB 的 JPEG / PNG 图片');const result=await uploadImage(file);images.push(result.url);renderImages();}message(`已上传 ${files.length} 张图片，保存商品后生效`);}finally{$('files').value='';}});
-$('save').onclick=()=>run(async()=>{const price=$('price').value.trim();if(!editing&&pricePoints(price)===null)throw Error('请输入有效的人民币价格');if(editing&&price!==''&&pricePoints(price)===null)throw Error('价格最多两位小数');if(!images.length)throw Error('请先上传至少一张图片');const stock=Number($('stock').value),sortOrder=Number($('sortOrder').value);if(!Number.isInteger(stock)||stock<0||stock>100000||!Number.isInteger(sortOrder))throw Error('库存或排序无效');const body={name:$('name').value.trim(),priceYuan:price,description:$('description').value,stock,sortOrder,active:$('active').checked,images};const result=await api(editing?'/manual/'+editing:'/manual',body);message(`商品 #${result.id} 已保存，兑换积分 ${result.points}`);await products();reset();});
+$('refresh').onclick=()=>run(async()=>{await Promise.all([products(),orders()]);message('商品与订单已刷新');},null,$('refresh'),'加载中...');
+$('new').onclick=()=>{reset();$('saveStatus').textContent='';};$('price').oninput=renderPrice;
+$('files').onchange=()=>run(async()=>{const files=Array.from($('files').files);try{if(images.length+files.length>10)throw Error('最多 10 张图片');for(const file of files){if(!['image/jpeg','image/png'].includes(file.type)||file.size>10*1024*1024)throw Error('仅支持不超过 10 MiB 的 JPEG / PNG 图片');message(`正在上传第 ${images.length+1} 张图片...`,'uploadStatus');const result=await uploadImage(file);images.push(result.url);renderImages();}message(`已上传 ${files.length} 张图片，保存商品后生效`,'uploadStatus');}finally{$('files').value='';}},'uploadStatus');
+$('save').onclick=()=>run(async()=>{const price=$('price').value.trim();if(!editing&&pricePoints(price)===null)throw Error('请输入有效的人民币价格');if(editing&&price!==''&&pricePoints(price)===null)throw Error('价格最多两位小数');if(!images.length)throw Error('请先成功上传至少一张图片；如上传失败，请查看图片选择框下方的提示');const stock=Number($('stock').value),sortOrder=Number($('sortOrder').value);if(!Number.isInteger(stock)||stock<0||stock>100000||!Number.isInteger(sortOrder))throw Error('库存或排序无效');const body={name:$('name').value.trim(),priceYuan:price,description:$('description').value,stock,sortOrder,active:$('active').checked,images};const result=await api(editing?'/manual/'+editing:'/manual',body);reset();message(`商品 #${result.id} 已保存，兑换积分 ${result.points}`,'saveStatus');try{await products();}catch(error){message(`商品 #${result.id} 已保存，但列表刷新失败：${error.message||'请求失败'}`,'saveStatus');}},'saveStatus',$('save'),'保存中...');
 renderPrice();
 </script></body></html>

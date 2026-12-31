@@ -20,6 +20,14 @@ PRODUCT_STORAGE_ACCESS_KEY_ID=京东云访问密钥ID
 PRODUCT_STORAGE_SECRET_ACCESS_KEY=京东云访问密钥Secret
 ```
 
+如果上传时提示“商品 OSS 上传凭据未配置”，表示后端容器没有读到 `PRODUCT_STORAGE_ACCESS_KEY_ID` 或 `PRODUCT_STORAGE_SECRET_ACCESS_KEY`。这两项是商品图片专用配置；只填 `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` 不会生效。在服务器项目目录检查是否已传入容器（只输出是否存在，不显示密钥）：
+
+```sh
+docker compose exec backend sh -c 'for key in PRODUCT_STORAGE_ACCESS_KEY_ID PRODUCT_STORAGE_SECRET_ACCESS_KEY; do if [ -n "$(printenv "$key")" ]; then echo "$key: 已配置"; else echo "$key: 未配置"; fi; done'
+```
+
+将这两项写入服务器的 `.env` 后，执行 `docker compose up -d --force-recreate backend`，再重新上传图片。仅重启现有容器不会重新读取 `.env`。如果服务器上的代码还没有本页更新，先拉取代码并使用 `docker compose up -d --build backend`。
+
 已有数据库须先完成 `docs/migrations/20261231_repair_product_import.sql`，以便兑换记录和商品表字段齐全。本次手工商品功能不新增数据库字段。在服务器更新代码后运行 `docker compose up -d --build backend`，使配置和新接口生效。Bucket 中的商品图片须可公开读取，小程序需配置该 HTTPS 域名为合法图片域名。不要把真实密钥提交到 Git。编辑旧礼物时，若原图片不在自有 OSS，请重新上传图片后保存。
 
 兑换订单在同一页面查看：待发货为黄色，登记物流后为绿色已发货；未发货订单可取消并退还积分，已退款为红色。取消操作会在同一事务中回补积分和库存，重复操作不会重复退款；已发货订单不能取消退款。小程序兑换记录同步显示这些状态和物流单号。
