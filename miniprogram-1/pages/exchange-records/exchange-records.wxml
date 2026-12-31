@@ -4,6 +4,8 @@
       <view class="record-icon">🎁</view>
       <view class="record-content">
         <text class="record-name">{{item.giftName}}</text>
+        <text wx:if="{{item.skuName}}" class="record-time">规格：{{item.skuName}}</text>
+        <text wx:if="{{item.trackingNo}}" class="record-time">{{item.trackingCompany}} {{item.trackingNo}}</text>
         <text class="record-time">{{item.timeStr}} · {{item.statusText}}</text>
         <text wx:if="{{item.giftType === 'physical'}}" class="record-time">{{item.recipient}} {{item.phone}} {{item.address}}</text>
         <text wx:elif="{{item.giftType === 'virtual'}}" class="record-time">{{item.gameName}} {{item.region}} · {{item.account}}</text>

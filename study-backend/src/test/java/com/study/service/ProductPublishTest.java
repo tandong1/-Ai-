@@ -56,6 +56,20 @@ class ProductPublishTest {
   assertThrows(BusinessException.class,()->service.maintain(gift,input));
   assertEquals(10,jdbc.queryForObject("SELECT stock FROM gifts",Integer.class));
   assertEquals(true,service.detail(gift).get("available"));
+  var listed=service.products();
+  assertEquals(1,listed.size());
+  assertEquals(id,((Number)listed.get(0).get("draftId")).longValue());
+  service.deactivate(gift);
+  assertEquals(false,service.detail(gift).get("available"));
+  service.activate(gift);
+  assertEquals(true,service.detail(gift).get("available"));
+  service.deactivate(gift);
+  jdbc.update("UPDATE gifts SET verified_at=NULL WHERE id=?",gift);
+  assertThrows(BusinessException.class,()->service.activate(gift));
+  jdbc.update("UPDATE gifts SET verified_at=CURRENT_TIMESTAMP,stock=0 WHERE id=?",gift);
+  assertThrows(BusinessException.class,()->service.activate(gift));
+  assertThrows(BusinessException.class,()->service.deactivate(999L));
+  assertThrows(BusinessException.class,()->service.activate(999L));
  }
  @Test void blankPriceAndUncopiedImagesCannotPublish() throws Exception {
   var p=product();((ObjectNode)p.path("skus").get(0)).putNull("basePriceFen");
@@ -64,5 +78,31 @@ class ProductPublishTest {
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM gifts",Integer.class));
   p=product();p.putArray("images").add("https://img.pddpic.com/a.jpg");service.save(p,1);
   assertThrows(BusinessException.class,()->service.publish(id,2));
+ }
+ @Test void updatingDraftRequiresItsIdSourceAndCurrentVersion() throws Exception {
+  var p=product();long id=((Number)service.save(p,null).get("id")).longValue();
+  p.put("sourceId","456");
+  assertThrows(BusinessException.class,()->service.update(id,p,1));
+  assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM product_drafts",Integer.class));
+  p.put("sourceId","123");p.put("name","新名称");
+  assertEquals(2,((Number)service.update(id,p,1).get("version")).intValue());
+  assertThrows(BusinessException.class,()->service.update(id,p,1));
+  assertThrows(BusinessException.class,()->service.save(product().put("sourceId","789"),1));
+  assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM product_drafts",Integer.class));
+ }
+ @Test void publishedContentCanBeEditedWithoutRecreatingSkuOrResettingStock() throws Exception {
+  var p=product();long draftId=((Number)service.save(p,null).get("id")).longValue();
+  long giftId=((Number)service.publish(draftId,1).get("giftId")).longValue();
+  p.put("name","彩色铅笔");p.put("description","十二色彩色铅笔");
+  var saved=service.updatePublishedContent(giftId,p,1);
+  assertEquals(2,((Number)saved.get("version")).intValue());
+  assertEquals("彩色铅笔",service.detail(giftId).get("name"));
+  assertEquals(2,((com.fasterxml.jackson.databind.JsonNode)saved.get("content")).path("skus").size());
+  assertEquals(3,jdbc.queryForObject("SELECT stock FROM gifts WHERE id=?",Integer.class,giftId));
+  assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM gift_skus WHERE gift_id=?",Integer.class,giftId));
+  assertThrows(BusinessException.class,()->service.updatePublishedContent(giftId,p,1));
+  p.putArray("images").add("https://other.example.com/image.jpg");
+  assertThrows(BusinessException.class,()->service.updatePublishedContent(giftId,p,2));
+  assertEquals("彩色铅笔",service.detail(giftId).get("name"));
  }
 }

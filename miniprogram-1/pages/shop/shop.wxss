@@ -207,4 +207,16 @@ page {
 .exchange-panel input, .exchange-panel textarea { box-sizing: border-box; width: 100%; background: #f2f5fa; border-radius: 12rpx; padding: 18rpx; margin-bottom: 20rpx; font-size: 28rpx; }
 .exchange-panel input { height: 84rpx; }
 .exchange-panel textarea { height: 140rpx; }
-.exchange-panel button { margin: 16rpx 0; }
+.exchange-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 84rpx;
+  padding: 0 24rpx;
+  margin: 16rpx 0 0;
+  box-sizing: border-box;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  line-height: normal;
+}

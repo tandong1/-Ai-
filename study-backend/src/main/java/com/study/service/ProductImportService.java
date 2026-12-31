@@ -2,6 +2,7 @@ package com.study.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.study.common.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,6 +49,10 @@ public class ProductImportService {
     public List<Map<String,Object>> drafts() {
         return jdbc.queryForList("SELECT id,source_id,version,published_version,gift_id,updated_at FROM product_drafts ORDER BY id DESC LIMIT 200");
     }
+    public List<Map<String,Object>> products() {
+        return jdbc.queryForList("SELECT g.id,g.name,g.category,g.points_required AS pointsRequired,g.stock,g.is_active AS active,g.verified_at AS verifiedAt,p.id AS draftId " +
+                "FROM gifts g LEFT JOIN product_drafts p ON p.gift_id=g.id WHERE g.has_skus=TRUE ORDER BY g.id DESC LIMIT 200");
+    }
     public Map<String,Object> draft(long id) {
         var rows = jdbc.queryForList("SELECT * FROM product_drafts WHERE id=?", id);
         if (rows.isEmpty()) throw new BusinessException("草稿不存在");
@@ -59,14 +64,32 @@ public class ProductImportService {
         if (!sourceId.matches("[0-9]+")) throw new BusinessException("需要稳定的拼多多商品 ID");
         String data = json(content);
         if (data.length() > 1_000_000) throw new BusinessException("商品数据过大");
-        jdbc.update("INSERT IGNORE INTO product_drafts(source_id,content_json) VALUES (?,?)",sourceId,data);
-        var row = jdbc.queryForMap("SELECT * FROM product_drafts WHERE source_id=? FOR UPDATE",sourceId);
+        if (version == null)
+            jdbc.update("INSERT IGNORE INTO product_drafts(source_id,content_json) VALUES (?,?)",sourceId,data);
+        var rows = jdbc.queryForList("SELECT * FROM product_drafts WHERE source_id=? FOR UPDATE",sourceId);
+        if (rows.isEmpty()) throw new BusinessException("草稿不存在，请重新加载");
+        var row = rows.get(0);
         // Source refresh never silently overwrites an operator's edited draft.
         if (version != null) {
+            if (row.get("gift_id") != null) throw new BusinessException("已发布商品请使用规格维护功能");
             if (((Number)row.get("version")).intValue() != version) throw new BusinessException("草稿版本冲突，请重新加载");
             jdbc.update("UPDATE product_drafts SET content_json=?,version=version+1 WHERE id=?",data,row.get("id"));
         }
         return draft(((Number)row.get("id")).longValue());
+    }
+    @Transactional
+    public Map<String,Object> update(long id, JsonNode content, int version) {
+        String sourceId = required(content,"sourceId",100);
+        String data = json(content);
+        if (data.length() > 1_000_000) throw new BusinessException("商品数据过大");
+        var rows = jdbc.queryForList("SELECT source_id,version,gift_id FROM product_drafts WHERE id=? FOR UPDATE",id);
+        if (rows.isEmpty()) throw new BusinessException("草稿不存在");
+        var row = rows.get(0);
+        if (!sourceId.equals(row.get("source_id"))) throw new BusinessException("来源商品 ID 不能修改");
+        if (row.get("gift_id") != null) throw new BusinessException("已发布商品请使用规格维护功能");
+        if (((Number)row.get("version")).intValue() != version) throw new BusinessException("草稿版本冲突，请重新加载");
+        jdbc.update("UPDATE product_drafts SET content_json=?,version=version+1 WHERE id=?",data,id);
+        return draft(id);
     }
     @Transactional
     public Map<String,Object> publish(long id, int version) {
@@ -122,7 +145,49 @@ public class ProductImportService {
         row.put("skus",jdbc.queryForList("SELECT id,spec_name AS name,image_url AS image,points_required AS points,stock,version FROM gift_skus WHERE gift_id=? AND is_active=TRUE ORDER BY id",id));
         return row;
     }
-    public void deactivate(long id) { jdbc.update("UPDATE gifts SET is_active=FALSE WHERE id=?",id); }
+    public void deactivate(long id) {
+        if (jdbc.queryForList("SELECT id FROM gifts WHERE id=? AND has_skus=TRUE", id).isEmpty())
+            throw new BusinessException("商品不存在");
+        jdbc.update("UPDATE gifts SET is_active=FALSE WHERE id=?",id);
+    }
+    @Transactional
+    public void activate(long id) {
+        var rows = jdbc.queryForList("SELECT stock,verified_at FROM gifts WHERE id=? AND has_skus=TRUE FOR UPDATE", id);
+        if (rows.isEmpty()) throw new BusinessException("商品不存在");
+        var gift = rows.get(0);
+        if (((Number)gift.get("stock")).intValue() < 1)
+            throw new BusinessException("请先补充可履约库存");
+        Object verified = gift.get("verified_at");
+        if (!(verified instanceof java.sql.Timestamp) || ((java.sql.Timestamp)verified).toInstant().isBefore(java.time.Instant.now().minusSeconds(172800)))
+            throw new BusinessException("请先重新核验采购价格和运费");
+        jdbc.update("UPDATE gifts SET is_active=TRUE WHERE id=?", id);
+    }
+    @Transactional
+    public Map<String,Object> updatePublishedContent(long giftId, JsonNode content, int version) {
+        var gifts = jdbc.queryForList("SELECT id FROM gifts WHERE id=? AND has_skus=TRUE FOR UPDATE", giftId);
+        if (gifts.isEmpty()) throw new BusinessException("商品不存在");
+        var drafts = jdbc.queryForList("SELECT id,source_id,version,content_json FROM product_drafts WHERE gift_id=? FOR UPDATE", giftId);
+        if (drafts.isEmpty()) throw new BusinessException("商品草稿不存在");
+        var draft = drafts.get(0);
+        if (!required(content,"sourceId",100).equals(draft.get("source_id"))) throw new BusinessException("来源商品 ID 不能修改");
+        if (((Number)draft.get("version")).intValue()!=version) throw new BusinessException("草稿版本冲突，请重新加载");
+        String name=required(content,"name",100), description=required(content,"description",20000), category=required(content,"category",50);
+        required(content,"rightsEvidence",500);
+        if (category.contains("古币") && !Set.of("replica","authentic-reviewed").contains(content.path("coinType").asText()))
+            throw new BusinessException("古币须明确为仿制品或已人工核验的真品");
+        List<String> main=images(content.path("images"),1,10), detail=images(content.path("detailImages"),0,30);
+        JsonNode original=parse((String)draft.get("content_json"));
+        if (!(original instanceof ObjectNode)) throw new BusinessException("商品草稿格式错误");
+        ObjectNode updated=((ObjectNode)original).deepCopy();
+        for (String field : List.of("name","description","category","rightsEvidence","coinType","images","detailImages"))
+            updated.set(field,content.path(field));
+        String data=json(updated);
+        if (data.length()>1_000_000) throw new BusinessException("商品数据过大");
+        jdbc.update("UPDATE gifts SET name=?,description=?,category=?,images=?,detail_images=? WHERE id=?",
+                name,description,category,json(main),json(detail),giftId);
+        jdbc.update("UPDATE product_drafts SET content_json=?,version=version+1,published_version=version+1 WHERE id=?",data,draft.get("id"));
+        return draft(((Number)draft.get("id")).longValue());
+    }
     public List<Map<String,Object>> maintainedSkus(long id) {
         return jdbc.queryForList("SELECT id,source_sku_id AS sourceSkuId,spec_name AS name,base_price_fen AS basePriceFen,image_url AS image,stock,version FROM gift_skus WHERE gift_id=? AND is_active=TRUE ORDER BY id",id);
     }

@@ -47,10 +47,10 @@
             <view class="gift-price">
               <text class="price-icon">🏆</text>
               <text class="price-value">{{item.points}}</text>
-              <text class="price-unit">积分</text>
+              <text class="price-unit">积分{{item.hasSkus ? '起' : ''}}</text>
             </view>
-            <view class="exchange-btn {{totalPoints >= item.points ? 'active' : 'disabled'}}">
-              {{totalPoints >= item.points ? '立即兑换' : '积分不足'}}
+            <view class="exchange-btn {{item.stock === 0 || totalPoints < item.points ? 'disabled' : 'active'}}">
+              {{item.stock === 0 ? '已兑完' : totalPoints >= item.points ? '立即兑换' : '积分不足'}}
             </view>
           </view>
         </view>
@@ -66,7 +66,18 @@
   <view wx:if="{{selectedGift}}" class="exchange-overlay">
     <scroll-view scroll-y class="exchange-panel">
       <text class="exchange-title">兑换 {{selectedGift.name}}</text>
-      <text class="exchange-cost">{{selectedGift.points}} 积分</text>
+      <text class="exchange-cost">{{selectedGift.points}} 积分{{selectedGift.hasSkus && !selectedSku ? '起' : ''}}</text>
+      <text>{{selectedGift.description}}</text>
+      <view wx:if="{{selectedGift.hasSkus}}">
+        <text wx:if="{{detailLoading}}">正在加载规格…</text>
+        <view wx:elif="{{detailError}}">
+          <text>{{detailError}}</text>
+          <button size="mini" bindtap="loadGiftDetail">重试</button>
+        </view>
+        <text wx:elif="{{!detail.available}}">商品暂不可兑换，等待采购核验</text>
+        <button wx:for="{{detail.skus}}" wx:key="id" size="mini" data-id="{{item.id}}" bindtap="selectSku" disabled="{{item.stock === 0 || submitting || !detail.available}}" type="{{selectedSku.id === item.id ? 'primary' : 'default'}}">{{item.name}} · {{item.points}}积分 · 余{{item.stock}}</button>
+        <image wx:for="{{detail.detailImages}}" wx:key="*this" src="{{item}}" mode="widthFix" style="width:100%" />
+      </view>
       <block wx:if="{{selectedGift.giftType === 'virtual'}}">
         <input placeholder="游戏名 / 平台名（必填）" maxlength="100" data-field="gameName" bindinput="updateExchangeForm" disabled="{{submitting}}" />
         <input placeholder="账号（必填）" maxlength="120" data-field="account" bindinput="updateExchangeForm" disabled="{{submitting}}" />

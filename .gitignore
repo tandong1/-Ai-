@@ -19,3 +19,8 @@ Thumbs.db
 
 # Node modules (如果有Node.js相关的工具)
 node_modules/
+
+# Local build / Python tooling
+study-backend/target/
+**/__pycache__/
+.venv/

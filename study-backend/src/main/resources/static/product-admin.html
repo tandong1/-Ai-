@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品导入与维护</title>
+<style>
+body{font:16px/1.6 system-ui;margin:24px auto;max-width:1100px;padding:0 20px;background:#f5f7fa;color:#223}h1{font-size:26px}section{background:white;padding:24px;border-radius:12px;margin:18px 0}input,textarea,select,button{font:inherit;padding:8px;border:1px solid #ccd3dc;border-radius:6px;box-sizing:border-box}input:not([type=checkbox]),textarea{width:100%}textarea{min-height:90px}button{cursor:pointer;background:#e7f1ff;margin:4px}label{display:block;margin:12px 0}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #eee}#status{white-space:pre-wrap;color:#964000}small{color:#667} .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:700px){.grid{display:block}table{font-size:13px}}
+</style>
+<h1>商品导入与维护</h1><p>导入草稿后补充价格与规格，确认图片、库存和采购信息后上架。1 元 = 1.5 积分，向上取整。</p>
+<section><label>管理员凭据<input id="token" type="password" autocomplete="off" placeholder="仅保留在本页内存，不写入浏览器存储"></label><button id="load">加载草稿</button><label>拼多多商品链接（需包含 goods_id）<input id="sourceUrl" type="url" placeholder="https://.../?goods_id=123"></label><button id="fromLink">创建待补全草稿</button><p><small>链接只用于识别商品；名称、图片、规格和价格须补全并核验后才能上架。</small></p><label>导入采集工具生成的 JSON<input id="file" type="file" accept="application/json,.json"></label><div id="drafts"></div></section>
+<section><h2>已导入商品</h2><p><small>显示最近 200 件；下架后不影响已有兑换订单。</small></p><button id="productsLoad">刷新商品</button><div id="products"></div></section>
+<p id="status" role="status"></p>
+<section id="editor" hidden>
+<h2>编辑商品草稿</h2><p id="source"></p>
+<div class="grid"><label>商品名称<input id="name" maxlength="100"></label><label>分类<select id="category"><option>文具</option><option>古币</option><option>其他</option></select></label></div>
+<label>商品描述<textarea id="description"></textarea></label>
+<label>主图 URL（每行一张，发布前须已转存至自有 OSS）<textarea id="images"></textarea></label>
+<label>详情图 URL（可留空）<textarea id="detailImages"></textarea></label>
+<h3>规格与价格</h3><small>价格留空可保存草稿；上架时须填写人民币计价基数（含运费）。库存为你承诺可履约的件数。</small>
+<table><thead><tr><th>规格标识</th><th>规格名称</th><th>计价基数（元）</th><th>积分</th><th>库存</th><th></th></tr></thead><tbody id="skus"></tbody></table><button id="add">增加规格</button>
+<label>素材使用依据<input id="rightsEvidence" placeholder="例如供应商授权记录"></label>
+<label>古币类型<select id="coinType"><option value="unverified">待核验</option><option value="replica">仿古纪念币 / 教具</option><option value="authentic-reviewed">真品，已人工核验</option></select></label>
+<label><input id="skuComplete" type="checkbox"> 已补全并核验全部规格</label>
+<label><input id="purchaseConfirmed" type="checkbox"> 已确认各规格采购价格</label>
+<label><input id="shippingConfirmed" type="checkbox"> 已确认运费计入基数或由运营承担</label>
+<button id="save">保存草稿</button><button id="publish">保存并上架</button><button id="savePublished" hidden>保存已发布商品资料</button><button id="maintain" hidden>更新已发布商品价格 / 库存并核验采购</button>
+</section>
+<section><h2>兑换履约</h2><button id="ordersLoad">加载订单</button><div id="orders"></div></section>
+<script>
+const $=id=>document.getElementById(id);let current=null;const fields=['name','category','description','images','detailImages','rightsEvidence','coinType'];const checks=['skuComplete','purchaseConfirmed','shippingConfirmed'];
+function status(message){$('status').textContent=message;}
+async function api(path,body){const response=await fetch('./admin/products'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Product-Admin-Token':$('token').value},...(body?{body:JSON.stringify(body)}:{})});const data=await response.json();if(!response.ok||data.code!==200)throw Error(data.message||'请求失败');return data.data;}
+let busy=false;async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){status(e.message);}finally{busy=false;}}
+async function list(){const rows=await api('/drafts');$('drafts').replaceChildren();for(const row of rows){const button=document.createElement('button');button.textContent=`#${row.id} · ${row.source_id} · ${row.gift_id?'已发布':'草稿'}`;button.onclick=()=>run(async()=>await open(await api('/drafts/'+row.id)));$('drafts').append(button);}status(`共 ${rows.length} 条草稿`);}
+function draftFromLink(value){
+  let url;try{url=new URL(value.trim());}catch{throw Error('请输入完整的 HTTPS 商品链接');}
+  const host=url.hostname.toLowerCase();
+  if(url.protocol!=='https:'||!['yangkeduo.com','pinduoduo.com'].some(domain=>host===domain||host.endsWith('.'+domain)))throw Error('仅支持拼多多 HTTPS 商品链接');
+  const sourceId=url.searchParams.get('goods_id');
+  if(!sourceId||!/^\d{1,30}$/.test(sourceId))throw Error('链接中未找到有效的 goods_id，请使用商品详情链接');
+  return {sourceId,sourceUrl:url.href,name:'',description:'',category:'其他',images:[],detailImages:[],skus:[],skuComplete:false,purchaseConfirmed:false,shippingConfirmed:false,rightsEvidence:''};
+}
+function skuRow(s={}){const tr=document.createElement('tr');tr.dataset.id=s.id||'';tr.dataset.version=s.version||'';tr.dataset.expectedStock=s.stock??0;for(const key of ['sourceSkuId','name','price','points','stock']){const td=document.createElement('td');if(key==='points'){td.dataset.points='';}else{const input=document.createElement('input');input.dataset.key=key;input.value=key==='price'?(Number.isInteger(s.basePriceFen)?(s.basePriceFen/100).toFixed(2):''):(s[key]??(key==='stock'?0:''));if(key==='price'||key==='stock'){input.type='number';input.min='0';input.step=key==='price'?'0.01':'1';}td.append(input);}tr.append(td);}const td=document.createElement('td');const remove=document.createElement('button');remove.textContent='删除';remove.onclick=()=>tr.remove();td.append(remove);tr.append(td);tr.dataset.image=s.image||'';function update(){const value=tr.querySelector('[data-key=price]').value;tr.querySelector('[data-points]').textContent=value===''?'待填':Math.ceil(Math.round(Number(value)*100)*3/200);}tr.oninput=update;update();$('skus').append(tr);}
+async function open(row){current=row;$('maintain').hidden=!row.gift_id;$('savePublished').hidden=!row.gift_id;$('publish').hidden=!!row.gift_id;$('save').hidden=!!row.gift_id;$('editor').hidden=false;$('source').textContent=`来源商品 ${row.content.sourceId} · 版本 ${row.version}${row.gift_id?' · 已发布（不可再次发布重置库存）':''}`;for(const f of fields){let value=row.content[f]??'';if(Array.isArray(value))value=value.join('\n');$(f).value=value;}if(!$('name').value)$('name').value=row.content.candidateName||'';for(const f of checks)$(f).checked=row.content[f]===true;$('skus').replaceChildren();(row.gift_id?await api('/gifts/'+row.gift_id+'/skus'):(row.content.skus||[])).forEach(skuRow);if(row.gift_id){$('purchaseConfirmed').checked=false;$('shippingConfirmed').checked=false;}status(row.content.error||'价格可留空保存；发布前必须补全。');}
+function content(){const c={...current.content};for(const f of fields)c[f]=['images','detailImages'].includes(f)?$(f).value.split('\n').map(s=>s.trim()).filter(Boolean):$(f).value;for(const f of checks)c[f]=$(f).checked;c.skus=Array.from($('skus').children).map(tr=>{const get=k=>tr.querySelector(`[data-key=${k}]`).value;const price=get('price');if(price!==''&&!/^\d+(\.\d{1,2})?$/.test(price))throw Error('价格最多两位小数');if(!/^\d+$/.test(get('stock')))throw Error('库存须为非负整数');return{id:Number(tr.dataset.id),version:Number(tr.dataset.version),expectedStock:Number(tr.dataset.expectedStock),sourceSkuId:get('sourceSkuId'),name:get('name'),basePriceFen:price===''?null:Math.round(Number(price)*100),stock:Number(get('stock')),...(tr.dataset.image?{image:tr.dataset.image}:{})};});return c;}
+async function save(){current=await api('/drafts/'+current.id,{content:content(),version:current.version});status('草稿已保存');}
+async function savePublished(){current=await api('/gifts/'+current.gift_id+'/content',{content:content(),version:current.version});await products();status('商品资料已更新');}
+async function products(){
+  const rows=await api('/gifts');$('products').replaceChildren();
+  if(!rows.length){$('products').textContent='暂无已导入商品';return;}
+  for(const row of rows){
+    const box=document.createElement('p');const label=document.createElement('span');
+    label.textContent=`#${row.id} ${row.name} · ${row.pointsRequired}积分起 · 库存${row.stock} · ${row.active?'上架中':'已下架'} · ${row.category||'未分类'} `;box.append(label);
+    if(row.draftId){const edit=document.createElement('button');edit.textContent='查看 / 维护';edit.onclick=()=>run(async()=>await open(await api('/drafts/'+row.draftId)));box.append(edit);}
+    const toggle=document.createElement('button');toggle.textContent=row.active?'下架':'重新上架';
+    toggle.onclick=()=>run(async()=>{
+      if(row.active&&!confirm(`确定下架「${row.name}」？`))return;
+      await api('/gifts/'+row.id+'/'+(row.active?'deactivate':'activate'),{});
+      await products();status(row.active?'商品已下架':'商品已重新上架');
+    });
+    box.append(toggle);$('products').append(box);
+  }
+  status(`共 ${rows.length} 件商品`);
+}
+$('load').onclick=()=>run(list);$('productsLoad').onclick=()=>run(products);$('fromLink').onclick=()=>run(async()=>{await open(await api('/drafts',{content:draftFromLink($('sourceUrl').value)}));status('草稿已创建，请补全并核验商品资料');});$('add').onclick=()=>skuRow({sourceSkuId:'manual-'+Date.now()});$('save').onclick=()=>run(save);$('savePublished').onclick=()=>run(savePublished);$('publish').onclick=()=>run(async()=>{await save();const result=await api('/drafts/'+current.id+'/publish',{version:current.version});await open(await api('/drafts/'+current.id));await products();status('已上架，商品 ID：'+result.giftId);});$('file').onchange=()=>run(async()=>{const file=$('file').files[0];if(!file)return;if(file.size>1000000)throw Error('文件过大');const data=JSON.parse(await file.text());await open(await api('/drafts',{content:data}));});
+$('maintain').onclick=()=>run(async()=>{await api('/gifts/'+current.gift_id+'/maintain',content());await open(current);status('价格、库存和采购核验时间已更新');});
+$('ordersLoad').onclick=()=>run(async()=>{const rows=await api('/orders');$('orders').replaceChildren();for(const row of rows){const box=document.createElement('p');const label=document.createElement('span');label.textContent=`#${row.id} ${row.gift_name} ${row.sku_snapshot||''} · ${row.points_cost}积分 · ${row.status} · ${row.recipient||''} ${row.contact_info||''} ${row.delivery_address||''} `;box.append(label);for(const [action,title] of [['ship','登记发货'],['complete','完成'],['cancel','取消退积分']]){const button=document.createElement('button');button.textContent=title;button.onclick=()=>run(async()=>{const body={};if(action==='ship'){body.company=prompt('物流公司');if(!body.company)return;body.tracking=prompt('物流单号');if(!body.tracking)return;}if(action==='cancel'){body.reason=prompt('取消原因（仅未发货订单可退）');if(!body.reason)return;}await api('/orders/'+row.id+'/'+action,body);setTimeout(()=>$('ordersLoad').click(),0);status('订单已更新');});box.append(button);}$('orders').append(box);}});
+</script></html>
