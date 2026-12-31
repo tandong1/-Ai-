@@ -5,11 +5,17 @@ import com.study.common.Result;
 import com.study.service.ProductImportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController @RequestMapping("/admin/products") @RequiredArgsConstructor
 public class ProductAdminController {
     private final ProductImportService service;
+    private final com.study.service.ManualProductService manual;
     private final com.study.service.ProductOrderService orders;
+    @GetMapping("/manual") public Result<?> manual(){return Result.success(manual.list());}
+    @PostMapping("/manual") public Result<?> createManual(@RequestBody JsonNode body){return Result.success(manual.save(null,body));}
+    @PostMapping("/manual/{id}") public Result<?> updateManual(@PathVariable long id,@RequestBody JsonNode body){return Result.success(manual.save(id,body));}
+    @PostMapping("/manual/images") public Result<?> uploadManualImage(@RequestParam("file") MultipartFile file){return Result.success(manual.upload(file));}
     @GetMapping("/gifts/{id}/skus") public Result<?> skus(@PathVariable long id){return Result.success(service.maintainedSkus(id));}
     @PostMapping("/gifts/{id}/maintain") public Result<?> maintain(@PathVariable long id,@RequestBody JsonNode body){service.maintain(id,body);return Result.success();}
     @PostMapping("/gifts/{id}/content") public Result<?> content(@PathVariable long id,@RequestBody JsonNode body){return Result.success(service.updatePublishedContent(id,body.path("content"),body.path("version").asInt(-1)));}

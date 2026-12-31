@@ -70,6 +70,7 @@ public class GiftExchangeService {
     throw new BusinessException("价格已变化，请重新选择规格并确认");
    if(stock<1)throw new BusinessException("库存不足");
   } else if(d.skuId!=null)throw new BusinessException("商品不支持此规格");
+  else if(d.expectedPoints!=null && d.expectedPoints!=cost)throw new BusinessException("商品积分已变化，请重新打开商城确认");
   if (cost<1) throw new BusinessException("礼物积分配置有误");
   if (stock==0 || stock < -1) throw new BusinessException("库存不足");
   if (balances.get(0)<cost) throw new BusinessException("积分不足");

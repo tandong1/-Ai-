@@ -153,7 +153,7 @@ Page({
     }
     this.balanceVersion = (this.balanceVersion || 0) + 1;
     this.setData({ submitting: true });
-    http.post('/gifts/exchange', { ...form, giftId: gift.id, requestId: this.data.exchangeRequestId })
+    http.post('/gifts/exchange', { ...form, giftId: gift.id, expectedPoints: gift.points, requestId: this.data.exchangeRequestId })
       .then(result => {
         const currentUser = { ...this.data.currentUser, totalPoints: result.totalPoints };
         app.globalData.currentUser = currentUser;

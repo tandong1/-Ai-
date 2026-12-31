@@ -12,7 +12,8 @@ Page({
   loadRecords: function() {
     http.get('/gifts/exchanges').then(records => {
       this.setData({ records: records.map(record => ({ ...record, timeStr: this.formatTime(record.time),
-        statusText: ({ pending: '待处理', shipped: '已发货', completed: '已完成', cancelled: '已取消' })[record.status] || record.status
+        statusText: ({ pending: '待发货', shipped: '已发货', completed: '已完成', cancelled: '已退款' })[record.status] || record.status,
+        statusClass: ({ pending: 'pending', shipped: 'shipped', completed: 'completed', cancelled: 'cancelled' })[record.status] || ''
       })) });
     }).catch(() => {});
   },

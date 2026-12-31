@@ -45,6 +45,13 @@ page {
   color: #7383a1;
 }
 
+.record-meta { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.record-status { padding: 4rpx 16rpx; border-radius: 999rpx; font-size: 22rpx; font-weight: 700; }
+.record-status.pending { background: #fff0bd; color: #946000; }
+.record-status.shipped, .record-status.completed { background: #ddf6e7; color: #187b48; }
+.record-status.cancelled { background: #ffe2e5; color: #c23440; }
+.refund-note { color: #c23440; font-size: 22rpx; }
+
 .record-points {
   display: flex;
   flex-direction: column;

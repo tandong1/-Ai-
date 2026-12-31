@@ -23,6 +23,7 @@ test('exchange waits for server and persists the authoritative balance',async()=
   page.exchangeGift();assert.equal(page.data.totalPoints,100);assert.equal(stored.length,0);
   resolve({totalPoints:65});await tick();
   assert.equal(payload.requestId,'same-request');assert.equal(page.data.totalPoints,65);
+  assert.equal(payload.expectedPoints,30);
   assert.equal(app.globalData.currentUser.totalPoints,65);assert.equal(stored[0][1].totalPoints,65);
   assert.equal(page.data.selectedGift,null);assert.equal(Object.keys(page.data.exchangeForm).length,0);
 });

@@ -65,6 +65,12 @@ question:
 product:
   admin-token: ${PRODUCT_ADMIN_TOKEN:}
   public-base-url: ${PRODUCT_STORAGE_PUBLIC_BASE_URL:https://mini-program-nephew.s3.cn-north-1.jdcloud-oss.com}
+  storage:
+    bucket: ${PRODUCT_STORAGE_BUCKET:mini-program-nephew}
+    region: ${PRODUCT_STORAGE_REGION:cn-north-1}
+    endpoint: ${PRODUCT_STORAGE_ENDPOINT:https://s3.cn-north-1.jdcloud-oss.com}
+    access-key-id: ${PRODUCT_STORAGE_ACCESS_KEY_ID:}
+    secret-access-key: ${PRODUCT_STORAGE_SECRET_ACCESS_KEY:}
 
 oss:
   access-key-id: ${OSS_ACCESS_KEY_ID:}

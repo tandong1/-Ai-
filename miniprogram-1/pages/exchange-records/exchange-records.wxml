@@ -5,13 +5,14 @@
       <view class="record-content">
         <text class="record-name">{{item.giftName}}</text>
         <text wx:if="{{item.trackingNo}}" class="record-time">{{item.trackingCompany}} {{item.trackingNo}}</text>
-        <text class="record-time">{{item.timeStr}} · {{item.statusText}}</text>
+        <view class="record-meta"><text class="record-time">{{item.timeStr}}</text><text class="record-status {{item.statusClass}}">{{item.statusText}}</text></view>
         <text wx:if="{{item.giftType === 'physical'}}" class="record-time">{{item.recipient}} {{item.phone}} {{item.address}}</text>
         <text wx:elif="{{item.giftType === 'virtual'}}" class="record-time">{{item.gameName}} {{item.region}} · {{item.account}}</text>
       </view>
       <view class="record-points">
         <text class="points-value">-{{item.points}}</text>
         <text class="points-unit">积分</text>
+        <text wx:if="{{item.status === 'cancelled'}}" class="refund-note">已退回</text>
       </view>
     </view>
   </view>
